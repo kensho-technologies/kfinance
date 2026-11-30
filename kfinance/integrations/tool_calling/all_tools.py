@@ -40,6 +40,11 @@ from kfinance.domains.mergers_and_acquisitions.merger_and_acquisition_tools impo
     GetMergersFromIdentifiers,
     GetMergersInfoFromTransactionIds,
 )
+from kfinance.domains.ownership.ownership_tools import (
+    GetHoldingsFromIdentifiers,
+    GetInsiderActivityFromIdentifiers,
+    GetOwnersFromIdentifiers,
+)
 from kfinance.domains.prices.price_tools import (
     GetHistoryMetadataFromIdentifiers,
     GetPricesFromIdentifiers,
@@ -129,4 +134,8 @@ ALL_TOOLS: list[type[KfinanceTool]] = [
     SearchCorporateTreeFromIdentifiers,
     # Surprise
     GetVisibleAlphaSurprisesFromIdentifiers,
+    # Ownership
+    GetOwnersFromIdentifiers,
+    GetHoldingsFromIdentifiers,
+    GetInsiderActivityFromIdentifiers,
 ]
