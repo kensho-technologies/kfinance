@@ -60,8 +60,11 @@ Limit = Annotated[int, Field(ge=1)] | Literal["all"]
 
 LIMIT_DESCRIPTION = (
     "Maximum {items} returned per identifier; omit for the default "
-    f"{DEFAULT_LIMIT}. Use 'all' only when the user explicitly requests an exhaustive answer "
-    '("all", "every", "full", "complete"); it can produce a very large response.'
+    f"{DEFAULT_LIMIT}. If a user explicitly requests an exhaustive answer "
+    '("all", "every", "full", "complete") first query with the default limit '
+    "and answer the user's question with the response. Using the provided metadata "
+    "inform the user of the large response and risk of context polution. If the user "
+    "still wishes to proceed with all results, set limit to 'all'."
 )
 
 
@@ -294,6 +297,7 @@ class GetOwnersFromIdentifiers(KfinanceTool):
         - The identifiers are the owned companies. For what a company or fund owns, use get_holdings_from_identifiers.
         - Funds are excluded by default, since their shares are usually counted in their sponsor's or advisor's position. Don't add fund rows to other owners' totals.
         - A null percent_shares_changed means the owner newly appears in the data.
+        - Use include_summary if a user wants high-level, aggregate ownership details for a given company
 
         Examples:
         Query: "Which institutions sold the most AAPL recently?"
