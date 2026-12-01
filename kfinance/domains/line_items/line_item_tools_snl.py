@@ -7,15 +7,20 @@ from pydantic import BaseModel, Field
 
 from kfinance.client.id_resolution import unified_fetch_id_triples
 from kfinance.client.models.date_and_period_models import PeriodType
+from kfinance.client.models.response_models import PostResponse
 from kfinance.client.permission_models import Permission
 from kfinance.domains.line_items.line_item_models import CalendarType, LineItemResp
 from kfinance.domains.line_items.line_item_tools import (
+    CAPITAL_IQ_LINE_ITEM_PERMISSIONS,
+    SNL_LINE_ITEM_PERMISSIONS,
+    VISIBLE_ALPHA_LINE_ITEM_PERMISSIONS,
     BaseFinancialLineItemFromIdentifiersArgs,
 )
 from kfinance.domains.line_items.response_notes import insert_source_link_note
 from kfinance.integrations.tool_calling.tool_calling_models import (
     KfinanceTool,
     ToolRespWithIdInfoAndErrors,
+    ValidQuarter,
 )
 
 
@@ -23,7 +28,8 @@ class GetSnlBankRegFinancialLineItemFromIdentifiersArgs(BaseFinancialLineItemFro
     line_item_search: str = Field(
         description=(
             "The financial metric or regulatory data point to retrieve from bank regulatory "
-            "filings (Call Reports, FFIEC). Use descriptive natural language. Preserve the "
+            "filings (Call Reports, Y-9C, Y-9LP/SP, NCUA 5300/5310). Use descriptive natural "
+            "language. Preserve the "
             "specificity of what the user asked for. When the user names several distinct items, "
             "make a separate call per item."
         ),
@@ -31,40 +37,69 @@ class GetSnlBankRegFinancialLineItemFromIdentifiersArgs(BaseFinancialLineItemFro
     period_type: PeriodType | None = Field(
         default=None, description="The period type (annual, quarterly, ltm, or ytd)"
     )
+    start_quarter: ValidQuarter | None = Field(
+        default=None, description="Starting quarter (1-4). Used with quarterly, ltm, and ytd."
+    )
+    end_quarter: ValidQuarter | None = Field(
+        default=None, description="Ending quarter (1-4). Used with quarterly, ltm, and ytd."
+    )
+
+
+SNL_ALTERNATIVES_NOTE = (
+    "The result may not be an exact match. ALWAYS compare the returned"
+    " `requested_line_item` against your intent and the listed"
+    " `line_item_matches`. If any alternative is a closer match to"
+    " what was asked, you MUST call the tool again using that exact"
+    " alternative name as the `line_item_search` query before answering."
+)
+
+
+class SnlLineItemMatch(BaseModel):
+    """One ranked search match, with the requested companies that report it."""
+
+    dataitem_id: int
+    name: str
+    description: str
+    company_ids: list[int]
+
+
+class SnlLineItemPostResp(PostResponse[LineItemResp]):
+    """The `/line_item/snl` response body."""
+
+    requested_line_item: str
+    # Ranked matches, the selected line item first.
+    line_item_matches: list[SnlLineItemMatch] | None = None
+
+
+class SnlLineItemMatchForIdentifiers(BaseModel):
+    """A search match, with `company_ids` mapped back to the identifiers the caller passed."""
+
+    dataitem_id: int
+    name: str
+    description: str
+    identifiers: list[str]
 
 
 class GetSnlBankRegFinancialLineItemFromIdentifiersResp(ToolRespWithIdInfoAndErrors[LineItemResp]):
     notes: list[str] = Field(default_factory=list)
     data_source: str
     requested_line_item: str
-    line_item_matches: list[dict] = Field(default_factory=list)
+    line_item_matches: list[SnlLineItemMatchForIdentifiers] = Field(default_factory=list)
 
 
-class GetSnlBankRegFinancialLineItemFromIdentifiers(KfinanceTool):
-    name: str = "get_snl_bankreg_financial_line_item_from_identifiers"
-    description: str = dedent("""
-        Get any reported financial metric for banks from their regulatory filings, using
+_SNL_DESCRIPTION_INTRO = dedent("""
+        Get commonly used financial metrics for banks from their regulatory filings, using
         semantic search. The freeform `line_item_search` query is matched against S&P SNL's
-        bank regulatory (BankReg) catalog, which covers Call Report Financials - 031, 041, 051, 
-        Holding Companies Financials - Y-9C, Large/Small Parent Financials - Y-9LP and Y-9SP, 
+        bank regulatory (BankReg) catalog, which covers Call Report Financials - 031, 041, 051,
+        Holding Companies Financials - Y-9C, Large/Small Parent Financials - Y-9LP and Y-9SP,
         Credit Union and Corporate Credit Union Financials - 5300, 5310.
 
-        This is the default tool for any financial metric of a commercial bank, bank holding company,
+        This is the default tool for financial metrics of a commercial bank, bank holding company,
         savings institution, or credit union: both regulatory metrics (capital ratios, deposits,
         nonperforming loans, allowance for credit losses, loan composition) and general metrics
-        (total revenue, net income, net interest income, total assets). Use it instead of
-        `get_visible_alpha_financial_line_item_from_identifiers` (Visible Alpha) and
-        `get_financial_line_item_from_identifiers` (Capital IQ) for these companies.
-
-        Use Visible Alpha or Capital IQ instead for:
-        - Companies that are not depository institutions, including insurers, asset managers,
-          and broker-dealers.
-        - A bank metric when the user explicitly asks for Visible Alpha or Capital IQ data,
-          or for company-reported figures from earnings releases or 10-K/10-Q filings.
-        - A bank that returns an error here (it may not file regulatory reports) or whose
-          `line_item_matches` contain nothing close to what was asked. Only the most commonly
-          used BankReg metrics are searchable.
-
+        (total revenue, net income, net interest income, total assets).
+""").strip()
+_SNL_DESCRIPTION_BODY = dedent("""
         Holding company vs. bank subsidiary:
         - A holding company (e.g. "JPMorgan Chase", "JPM") and its bank subsidiary
           (e.g. "JPMorgan Chase Bank, N.A.") file separately and report different figures.
@@ -87,8 +122,10 @@ class GetSnlBankRegFinancialLineItemFromIdentifiers(KfinanceTool):
           - "ltm 2024 Q2" -> "period_type": "ltm", "start_year": 2024, "start_quarter": 2, "end_year": 2024, "end_quarter": 2
           - "ytd 2025 Q3" -> "period_type": "ytd", "start_year": 2025, "start_quarter": 3, "end_year": 2025, "end_quarter": 3
           - "ltm 2025 Q2 and Q3" -> "period_type": "ltm", "start_year": 2025, "start_quarter": 2, "end_year": 2025, "end_quarter": 3
-        - For questions with financial terms include "shares", "to", or "over", search for ratios instead of absolute values.
-            - For example, if the query is "nontransaction vs transaction deposits share", search for the "nontransaction deposits share" and "transaction deposits share" rather than their absolute values.
+        - When the user asks for a share or ratio ("X share", "X to Y ratio", "X over Y"), search
+          for the ratio itself rather than its components or absolute values. For example, for
+          "nontransaction vs transaction deposits share", search "nontransaction deposits share"
+          and "transaction deposits share".
 
         Examples:
         Query: "Total revenue for JPMorgan Chase quarterly"
@@ -101,26 +138,71 @@ class GetSnlBankRegFinancialLineItemFromIdentifiers(KfinanceTool):
         Query: "Tier 1 capital ratio for Wells Fargo and Bank of America for the last 5 years"
         Function: get_snl_bankreg_financial_line_item_from_identifiers(line_item_search="tier 1 capital ratio", identifiers=["Wells Fargo", "Bank of America"], period_type="annual", num_periods=5)
 
-        Query: "Net interest income for Citibank annual FY2025"
-        Function: get_snl_bankreg_financial_line_item_from_identifiers(line_item_search="net interest income", identifiers=["Citibank"], period_type="annual", calendar_type="fiscal", start_year=2025, end_year=2025)
+        Query: "Net interest income for Citigroup annual FY2025"
+        Function: get_snl_bankreg_financial_line_item_from_identifiers(line_item_search="net interest income", identifiers=["Citigroup"], period_type="annual", calendar_type="fiscal", start_year=2025, end_year=2025)
 
-        Query: "Citibank nontransaction vs transaction deposits share 2024 quarterly"
-        Function: 
-            get_snl_bankreg_financial_line_item_from_identifiers(line_item_search="nontransaction deposits share", identifiers=["Citibank"], period_type="quarterly", start_year=2024, end_year=2024)
-            get_snl_bankreg_financial_line_item_from_identifiers(line_item_search="transaction deposits share", identifiers=["Citibank"], period_type="quarterly", start_year=2024, end_year=2024)
+        Query: "Citigroup nontransaction vs transaction deposits share 2024 quarterly"
+        Function:
+            get_snl_bankreg_financial_line_item_from_identifiers(line_item_search="nontransaction deposits share", identifiers=["Citigroup"], period_type="quarterly", start_year=2024, end_year=2024)
+            get_snl_bankreg_financial_line_item_from_identifiers(line_item_search="transaction deposits share", identifiers=["Citigroup"], period_type="quarterly", start_year=2024, end_year=2024)
 
         Query: "Goldman Sachs fiduciary activities fees and total noninterest income ytd q1 2024"
-        Function: 
-            get_snl_bankreg_financial_line_item_from_identifiers(line_item_search="fiduciary activities fees", identifiers=["Goldman Sachs"], period_type="ytd", start_year=2024, start_quarter="1", end_year=2024, end_quarter="1")
-            get_snl_bankreg_financial_line_item_from_identifiers(line_item_search="total noninterest income", identifiers=["Goldman Sachs"], period_type="ytd", start_year=2024, start_quarter="1", end_year=2024, end_quarter="1")
+        Function:
+            get_snl_bankreg_financial_line_item_from_identifiers(line_item_search="fiduciary activities fees", identifiers=["Goldman Sachs"], period_type="ytd", start_year=2024, start_quarter=1, end_year=2024, end_quarter=1)
+            get_snl_bankreg_financial_line_item_from_identifiers(line_item_search="total noninterest income", identifiers=["Goldman Sachs"], period_type="ytd", start_year=2024, start_quarter=1, end_year=2024, end_quarter=1)
 
-        Query: "Company A insurance underwriting income vs other insurance income share ltm q2 and q3 2025"
-        Function: 
-            get_snl_bankreg_financial_line_item_from_identifiers(line_item_search="insurance underwriting income share", identifiers=["Company A"], period_type="ltm", start_year=2025, start_quarter="2", end_year=2025, end_quarter="3")
-            get_snl_bankreg_financial_line_item_from_identifiers(line_item_search="other insurance income share", identifiers=["Company A"], period_type="ltm", start_year=2025, start_quarter="2", end_year=2025, end_quarter="3")
+        Query: "Wells Fargo insurance underwriting income vs other insurance income share ltm q2 and q3 2025"
+        Function:
+            get_snl_bankreg_financial_line_item_from_identifiers(line_item_search="insurance underwriting income share", identifiers=["Wells Fargo"], period_type="ltm", start_year=2025, start_quarter=2, end_year=2025, end_quarter=3)
+            get_snl_bankreg_financial_line_item_from_identifiers(line_item_search="other insurance income share", identifiers=["Wells Fargo"], period_type="ltm", start_year=2025, start_quarter=2, end_year=2025, end_quarter=3)
+""").strip()
+
+# The other line-item tools, as (permissions, data source, tool name).
+_SNL_ALTERNATIVE_TOOLS = [
+    (
+        VISIBLE_ALPHA_LINE_ITEM_PERMISSIONS,
+        "Visible Alpha",
+        "get_visible_alpha_financial_line_item_from_identifiers",
+    ),
+    (CAPITAL_IQ_LINE_ITEM_PERMISSIONS, "Capital IQ", "get_financial_line_item_from_identifiers"),
+]
+
+
+def describe_snl_tool_for_permissions(permissions: set[Permission]) -> str:
+    """Build the SNL tool description, naming only the alternative tools the user can call."""
+    alternatives = [
+        (source, tool_name)
+        for required, source, tool_name in _SNL_ALTERNATIVE_TOOLS
+        if required & permissions
+    ]
+    if not alternatives:
+        return f"{_SNL_DESCRIPTION_INTRO}\n\n{_SNL_DESCRIPTION_BODY}"
+    tools = " and ".join(f"`{tool_name}` ({source})" for source, tool_name in alternatives)
+    sources = " or ".join(source for source, _ in alternatives)
+    referral = dedent(f"""
+        Use it instead of {tools} for these companies.
+
+        Use {sources} instead for:
+        - Companies that are not depository institutions, including insurers, asset managers,
+          and broker-dealers.
+        - A bank metric when the user explicitly asks for {sources} data, or for
+          company-reported figures from earnings releases or 10-K/10-Q filings.
+        - A bank that returns an error here (it may not file regulatory reports) or whose
+          `line_item_matches` contain nothing close to what was asked. Only the most commonly
+          used BankReg metrics are searchable.
     """).strip()
+    return f"{_SNL_DESCRIPTION_INTRO} {referral}\n\n{_SNL_DESCRIPTION_BODY}"
+
+
+class GetSnlBankRegFinancialLineItemFromIdentifiers(KfinanceTool):
+    name: str = "get_snl_bankreg_financial_line_item_from_identifiers"
+    description: str = describe_snl_tool_for_permissions(set(Permission))
     args_schema: Type[BaseModel] = GetSnlBankRegFinancialLineItemFromIdentifiersArgs
-    accepted_permissions: set[Permission] | None = {Permission.OnlyStaffPermission}
+    accepted_permissions: set[Permission] | None = SNL_LINE_ITEM_PERMISSIONS
+
+    def apply_user_permissions(self, permissions: set[Permission]) -> None:
+        """Refer the model only to the line-item tools the user can call."""
+        self.description = describe_snl_tool_for_permissions(permissions)
 
     async def _arun(
         self,
@@ -163,8 +245,8 @@ async def fetch_snl_bankreg_line_item_from_company_ids(
     calendar_type: CalendarType | None = None,
     num_periods: int | None = None,
     num_periods_back: int | None = None,
-) -> dict[str, Any]:
-    """Fetch SNL BankReg line items for a list of company IDs. Returns the raw JSON response."""
+) -> SnlLineItemPostResp:
+    """Fetch SNL BankReg line items for a list of company IDs."""
     params: dict[str, Any] = {
         "company_ids": company_ids,
         "line_item_search": line_item_search,
@@ -190,7 +272,7 @@ async def fetch_snl_bankreg_line_item_from_company_ids(
     resp = await httpx_client.post(url="/line_item/snl", json=params)
     resp.raise_for_status()
 
-    return resp.json()
+    return SnlLineItemPostResp.model_validate(resp.json())
 
 
 async def get_snl_bankreg_financial_line_item_from_identifiers(
@@ -214,9 +296,11 @@ async def get_snl_bankreg_financial_line_item_from_identifiers(
     for identifier, error in id_triple_resp.errors.items():
         errors[identifier].append(error)
 
-    line_item_matches: list[dict] = []
+    results: dict[str, LineItemResp] = {}
+    requested_line_item = line_item_search
+    line_item_matches: list[SnlLineItemMatchForIdentifiers] = []
     if id_triple_resp.company_ids:
-        raw_resp = await fetch_snl_bankreg_line_item_from_company_ids(
+        snl_resp = await fetch_snl_bankreg_line_item_from_company_ids(
             company_ids=id_triple_resp.company_ids,
             line_item_search=line_item_search,
             httpx_client=httpx_client,
@@ -230,33 +314,27 @@ async def get_snl_bankreg_financial_line_item_from_identifiers(
             num_periods_back=num_periods_back,
         )
 
-        server_errors: dict[str, str] = raw_resp.get("errors", {})
-        for company_id_str, error in server_errors.items():
+        for company_id_str, error in snl_resp.errors.items():
             original_identifier = id_triple_resp.get_identifier_from_company_id(int(company_id_str))
             errors[original_identifier].append(error)
 
-        identifier_to_results: dict[str, LineItemResp] = {}
-        for company_id_str, line_item_data in raw_resp.get("results", {}).items():
+        for company_id_str, line_item_resp in snl_resp.results.items():
             original_identifier = id_triple_resp.get_identifier_from_company_id(int(company_id_str))
-            identifier_to_results[original_identifier] = LineItemResp.model_validate(line_item_data)
+            results[original_identifier] = line_item_resp
 
-        results = identifier_to_results
-        requested_line_item = raw_resp.get("requested_line_item") or line_item_search
+        requested_line_item = snl_resp.requested_line_item
         line_item_matches = [
-            {
-                "dataitem_id": match["dataitem_id"],
-                "name": match["name"],
-                "description": match["description"],
-                "identifiers": [
-                    id_triple_resp.get_identifier_from_company_id(cid)
-                    for cid in match.get("company_ids", [])
+            SnlLineItemMatchForIdentifiers(
+                dataitem_id=match.dataitem_id,
+                name=match.name,
+                description=match.description,
+                identifiers=[
+                    id_triple_resp.get_identifier_from_company_id(company_id)
+                    for company_id in match.company_ids
                 ],
-            }
-            for match in (raw_resp.get("line_item_matches") or [])
+            )
+            for match in snl_resp.line_item_matches or []
         ]
-    else:
-        results = {}
-        requested_line_item = line_item_search
 
     # When no date filters and multiple companies, only return the most recent value.
     if (
@@ -283,12 +361,6 @@ async def get_snl_bankreg_financial_line_item_from_identifiers(
     insert_source_link_note(resp_model)
 
     if line_item_matches:
-        resp_model.notes.append(
-            "The result may not be an exact match. ALWAYS compare the returned"
-            " `requested_line_item` against your intent and the listed"
-            " `line_item_matches`. If any alternative is a closer match to"
-            " what was asked, you MUST call the tool again using that exact"
-            " alternative name as the `line_item_search` query before answering."
-        )
+        resp_model.notes.append(SNL_ALTERNATIVES_NOTE)
 
     return resp_model

@@ -167,13 +167,47 @@ class GetFinancialLineItemFromIdentifiersResp(ToolRespWithIdInfoAndErrors[LineIt
     requested_line_item: str
 
 
-class GetFinancialLineItemFromIdentifiers(KfinanceTool):
-    name: str = "get_financial_line_item_from_identifiers"
-    description: str = dedent("""
-        Get the financial line item associated with a list of identifiers. Returns Capital IQ data.
+# The permissions that grant each line-item tool, so each tool can refer the model to the others
+# only when the user can call them.
+CAPITAL_IQ_LINE_ITEM_PERMISSIONS = {
+    Permission.StatementsPermission,
+    Permission.PrivateCompanyFinancialsPermission,
+}
+VISIBLE_ALPHA_LINE_ITEM_PERMISSIONS = {Permission.VisibleAlphaPermission}
+SNL_LINE_ITEM_PERMISSIONS = {Permission.SnlBankRegPermission}
 
-        Prefer `get_visible_alpha_financial_line_item_from_identifiers` (Visible Alpha) for most companies, and `get_snl_bankreg_financial_line_item_from_identifiers` (SNL bank regulatory data) for banks, bank holding companies, savings institutions, and credit unions. Use this tool when the user asks for Capital IQ data or the other tools have no matching data.
+# A tool description paragraph that only applies to users holding one of the permissions.
+PermissionGatedParagraph = tuple[set[Permission], str]
 
+
+def describe_for_permissions(
+    intro: str,
+    gated_paragraphs: list[PermissionGatedParagraph],
+    body: str,
+    permissions: set[Permission],
+) -> str:
+    """Join a tool description, keeping only the gated paragraphs the user's permissions allow."""
+    allowed = [text for required, text in gated_paragraphs if required & permissions]
+    return "\n\n".join([intro, *allowed, body])
+
+
+_CIQ_DESCRIPTION_INTRO = (
+    "Get the financial line item associated with a list of identifiers. Returns Capital IQ data."
+)
+_CIQ_DESCRIPTION_REFERRALS: list[PermissionGatedParagraph] = [
+    (
+        VISIBLE_ALPHA_LINE_ITEM_PERMISSIONS,
+        "Prefer `get_visible_alpha_financial_line_item_from_identifiers` (Visible Alpha) for most"
+        " companies, unless the user asks for Capital IQ data or Visible Alpha has no matching data.",
+    ),
+    (
+        SNL_LINE_ITEM_PERMISSIONS,
+        "For banks, bank holding companies, savings institutions, and credit unions, prefer"
+        " `get_snl_bankreg_financial_line_item_from_identifiers` (SNL bank regulatory data), unless"
+        " the user asks for Capital IQ data or that tool has no matching data.",
+    ),
+]
+_CIQ_DESCRIPTION_BODY = dedent("""
         - When possible, pass multiple identifiers in a single call rather than making multiple calls.
         - To fetch the most recent value, leave all time parameters as null.
         - Line item names are case-insensitive, use underscores, and support common aliases (e.g., 'revenue' and 'normal_revenue' return the same data).
@@ -200,12 +234,22 @@ class GetFinancialLineItemFromIdentifiers(KfinanceTool):
         Function: get_financial_line_item_from_identifiers(line_item="revenue", identifiers=["AAPL", "MSFT"], period_type="annual", calendar_type="calendar", start_year=2023, end_year=2023)
 
         Note: This tool automatically includes explanatory notes about data sources, fiscal period warnings, and terminology guidelines.
-    """).strip()
+""").strip()
+
+
+class GetFinancialLineItemFromIdentifiers(KfinanceTool):
+    name: str = "get_financial_line_item_from_identifiers"
+    description: str = describe_for_permissions(
+        _CIQ_DESCRIPTION_INTRO, _CIQ_DESCRIPTION_REFERRALS, _CIQ_DESCRIPTION_BODY, set(Permission)
+    )
     args_schema: Type[BaseModel] = GetFinancialLineItemFromIdentifiersArgs
-    accepted_permissions: set[Permission] | None = {
-        Permission.StatementsPermission,
-        Permission.PrivateCompanyFinancialsPermission,
-    }
+    accepted_permissions: set[Permission] | None = CAPITAL_IQ_LINE_ITEM_PERMISSIONS
+
+    def apply_user_permissions(self, permissions: set[Permission]) -> None:
+        """Refer the model only to the line-item tools the user can call."""
+        self.description = describe_for_permissions(
+            _CIQ_DESCRIPTION_INTRO, _CIQ_DESCRIPTION_REFERRALS, _CIQ_DESCRIPTION_BODY, permissions
+        )
 
     async def _arun(
         self,

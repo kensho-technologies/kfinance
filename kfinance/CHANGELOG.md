@@ -1,5 +1,8 @@
 # Changelog
 
+## v13.3.0
+- Add `GetSnlBankRegFinancialLineItemFromIdentifiers` (`get_snl_bankreg_financial_line_item_from_identifiers`), a tool gated on the new `SnlBankRegPermission` and not yet registered in `ALL_TOOLS`, that fetches bank regulatory line items (Call Reports, Y-9C, Y-9LP/SP, NCUA 5300/5310) from S&P SNL using semantic search. The Capital IQ, Visible Alpha, and SNL line item tool descriptions now refer the model to each other only when the user's permissions grant the other tool (via `apply_user_permissions`); without user permissions they refer to all of them. Capital IQ and Visible Alpha send banks, bank holding companies, savings institutions, and credit unions to the SNL tool.
+
 ## v13.2.0
 - Add `CompanyScreenerPermission` for company screener beta users.
 
