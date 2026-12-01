@@ -1,4 +1,5 @@
 from collections import defaultdict
+from dataclasses import dataclass
 from textwrap import dedent
 from typing import Any, Literal, Type, cast
 
@@ -157,28 +158,37 @@ _SNL_DESCRIPTION_BODY = dedent("""
             get_snl_bankreg_financial_line_item_from_identifiers(line_item_search="other insurance income share", identifiers=["Wells Fargo"], period_type="ltm", start_year=2025, start_quarter=2, end_year=2025, end_quarter=3)
 """).strip()
 
-# The other line-item tools, as (permissions, data source, tool name).
+
+@dataclass(frozen=True, kw_only=True)
+class AlternativeLineItemTool:
+    """Another line-item tool the SNL description can refer the model to."""
+
+    permissions: set[Permission]
+    data_source: str
+    tool_name: str
+
+
 _SNL_ALTERNATIVE_TOOLS = [
-    (
-        VISIBLE_ALPHA_LINE_ITEM_PERMISSIONS,
-        "Visible Alpha",
-        "get_visible_alpha_financial_line_item_from_identifiers",
+    AlternativeLineItemTool(
+        permissions=VISIBLE_ALPHA_LINE_ITEM_PERMISSIONS,
+        data_source="Visible Alpha",
+        tool_name="get_visible_alpha_financial_line_item_from_identifiers",
     ),
-    (CAPITAL_IQ_LINE_ITEM_PERMISSIONS, "Capital IQ", "get_financial_line_item_from_identifiers"),
+    AlternativeLineItemTool(
+        permissions=CAPITAL_IQ_LINE_ITEM_PERMISSIONS,
+        data_source="Capital IQ",
+        tool_name="get_financial_line_item_from_identifiers",
+    ),
 ]
 
 
 def describe_snl_tool_for_permissions(permissions: set[Permission]) -> str:
     """Build the SNL tool description, naming only the alternative tools the user can call."""
-    alternatives = [
-        (source, tool_name)
-        for required, source, tool_name in _SNL_ALTERNATIVE_TOOLS
-        if required & permissions
-    ]
+    alternatives = [tool for tool in _SNL_ALTERNATIVE_TOOLS if tool.permissions & permissions]
     if not alternatives:
         return f"{_SNL_DESCRIPTION_INTRO}\n\n{_SNL_DESCRIPTION_BODY}"
-    tools = " and ".join(f"`{tool_name}` ({source})" for source, tool_name in alternatives)
-    sources = " or ".join(source for source, _ in alternatives)
+    tools = " and ".join(f"`{tool.tool_name}` ({tool.data_source})" for tool in alternatives)
+    sources = " or ".join(tool.data_source for tool in alternatives)
     referral = dedent(f"""
         Use it instead of {tools} for these companies.
 

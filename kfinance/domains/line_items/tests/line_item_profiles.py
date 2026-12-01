@@ -1,7 +1,9 @@
 """Line-item data-source entitlements, for snapshotting the permission-dependent descriptions."""
 
+from difflib import unified_diff
 from itertools import combinations
 
+from kfinance.client.kfinance import Client
 from kfinance.client.permission_models import Permission
 from kfinance.domains.line_items.line_item_tools import (
     CAPITAL_IQ_LINE_ITEM_PERMISSIONS,
@@ -31,3 +33,31 @@ def profiles_granting(tool_cls: type[KfinanceTool]) -> list[tuple[str, ...]]:
         for profile in combinations(LINE_ITEM_SOURCE_PERMISSIONS, size)
         if accepted is None or accepted & profile_permissions(profile)
     ]
+
+
+def description_for_profile(
+    *, tool_cls: type[KfinanceTool], profile: tuple[str, ...], client: Client
+) -> str:
+    """The description `tool_cls` serves to a user entitled to the `profile` data sources."""
+    tool = tool_cls(kfinance_client=client)
+    tool.apply_user_permissions(profile_permissions(profile))
+    return tool.description
+
+
+def description_diff_from_base_profile(
+    *, tool_cls: type[KfinanceTool], profile: tuple[str, ...], client: Client
+) -> str:
+    """A unified diff of the `profile` description against the tool's own-source description.
+
+    The base profile is the tool's own data source alone, e.g. ("snl",) for the SNL tool.
+    """
+    base_profile = profiles_granting(tool_cls)[0]
+    base, other = (
+        description_for_profile(tool_cls=tool_cls, profile=p, client=client).splitlines()
+        for p in (base_profile, profile)
+    )
+    return "\n".join(
+        unified_diff(
+            base, other, fromfile="+".join(base_profile), tofile="+".join(profile), lineterm=""
+        )
+    )

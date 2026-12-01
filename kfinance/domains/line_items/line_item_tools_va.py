@@ -54,17 +54,21 @@ _VA_DESCRIPTION_INTRO = (
     " Returns Visible Alpha data."
 )
 _VA_DESCRIPTION_REFERRALS: list[PermissionGatedParagraph] = [
-    (
-        CAPITAL_IQ_LINE_ITEM_PERMISSIONS,
-        "Prefer this over `get_financial_line_item_from_identifiers` (Capital IQ) unless the user"
-        " asks for Capital IQ data or the requested data is not available in Visible Alpha.",
+    PermissionGatedParagraph(
+        permissions=CAPITAL_IQ_LINE_ITEM_PERMISSIONS,
+        text=(
+            "Prefer this over `get_financial_line_item_from_identifiers` (Capital IQ) unless the user"
+            " asks for Capital IQ data or the requested data is not available in Visible Alpha."
+        ),
     ),
-    (
-        SNL_LINE_ITEM_PERMISSIONS,
-        "For banks, bank holding companies, savings institutions, and credit unions, use"
-        " `get_snl_bankreg_financial_line_item_from_identifiers` (SNL bank regulatory data)"
-        " instead, unless the user asks for Visible Alpha data or company-reported figures, or"
-        " that tool has no matching data.",
+    PermissionGatedParagraph(
+        permissions=SNL_LINE_ITEM_PERMISSIONS,
+        text=(
+            "For banks, bank holding companies, savings institutions, and credit unions, use"
+            " `get_snl_bankreg_financial_line_item_from_identifiers` (SNL bank regulatory data)"
+            " instead, unless the user asks for Visible Alpha data or company-reported figures, or"
+            " that tool has no matching data."
+        ),
     ),
 ]
 _VA_DESCRIPTION_BODY = dedent("""
@@ -99,7 +103,10 @@ _VA_DESCRIPTION_BODY = dedent("""
 class GetVisibleAlphaFinancialLineItemFromIdentifiers(KfinanceTool):
     name: str = "get_visible_alpha_financial_line_item_from_identifiers"
     description: str = describe_for_permissions(
-        _VA_DESCRIPTION_INTRO, _VA_DESCRIPTION_REFERRALS, _VA_DESCRIPTION_BODY, set(Permission)
+        intro=_VA_DESCRIPTION_INTRO,
+        gated_paragraphs=_VA_DESCRIPTION_REFERRALS,
+        body=_VA_DESCRIPTION_BODY,
+        permissions=set(Permission),
     )
     args_schema: Type[BaseModel] = GetVisibleAlphaFinancialLineItemFromIdentifiersArgs
     accepted_permissions: set[Permission] | None = VISIBLE_ALPHA_LINE_ITEM_PERMISSIONS
@@ -107,7 +114,10 @@ class GetVisibleAlphaFinancialLineItemFromIdentifiers(KfinanceTool):
     def apply_user_permissions(self, permissions: set[Permission]) -> None:
         """Refer the model only to the line-item tools the user can call."""
         self.description = describe_for_permissions(
-            _VA_DESCRIPTION_INTRO, _VA_DESCRIPTION_REFERRALS, _VA_DESCRIPTION_BODY, permissions
+            intro=_VA_DESCRIPTION_INTRO,
+            gated_paragraphs=_VA_DESCRIPTION_REFERRALS,
+            body=_VA_DESCRIPTION_BODY,
+            permissions=permissions,
         )
 
     async def _arun(
