@@ -1,5 +1,4 @@
 from collections import defaultdict
-from dataclasses import dataclass
 from textwrap import dedent
 from typing import Any, Literal, Type, cast
 
@@ -12,9 +11,6 @@ from kfinance.client.models.response_models import PostResponse
 from kfinance.client.permission_models import Permission
 from kfinance.domains.line_items.line_item_models import CalendarType, LineItemResp
 from kfinance.domains.line_items.line_item_tools import (
-    CAPITAL_IQ_LINE_ITEM_PERMISSIONS,
-    SNL_LINE_ITEM_PERMISSIONS,
-    VISIBLE_ALPHA_LINE_ITEM_PERMISSIONS,
     BaseFinancialLineItemFromIdentifiersArgs,
 )
 from kfinance.domains.line_items.response_notes import insert_source_link_note
@@ -88,19 +84,29 @@ class GetSnlBankRegFinancialLineItemFromIdentifiersResp(ToolRespWithIdInfoAndErr
     line_item_matches: list[SnlLineItemMatchForIdentifiers] = Field(default_factory=list)
 
 
-_SNL_DESCRIPTION_INTRO = dedent("""
+class GetSnlBankRegFinancialLineItemFromIdentifiers(KfinanceTool):
+    name: str = "get_snl_bankreg_financial_line_item_from_identifiers"
+    description: str = dedent("""
         Get commonly used financial metrics for banks from their regulatory filings, using
         semantic search. The freeform `line_item_search` query is matched against S&P SNL's
         bank regulatory (BankReg) catalog, which covers Call Report Financials - 031, 041, 051,
         Holding Companies Financials - Y-9C, Large/Small Parent Financials - Y-9LP and Y-9SP,
         Credit Union and Corporate Credit Union Financials - 5300, 5310.
 
-        This is the default tool for financial metrics of a commercial bank, bank holding company,
-        savings institution, or credit union: both regulatory metrics (capital ratios, deposits,
+        Use this tool for financial metrics of commercial banks, bank holding companies, savings
+        institutions, and credit unions: both regulatory metrics (capital ratios, deposits,
         nonperforming loans, allowance for credit losses, loan composition) and general metrics
         (total revenue, net income, net interest income, total assets).
-""").strip()
-_SNL_DESCRIPTION_BODY = dedent("""
+
+        This tool does not cover:
+        - Companies that are not depository institutions, such as insurers, asset managers, and
+          broker-dealers. They don't file bank regulatory reports.
+        - Company-reported figures from earnings releases or 10-K/10-Q filings, which can differ
+          from regulatory filing figures, or data the user explicitly wants from another provider.
+        - Metrics outside the most commonly used BankReg items. If a company returns an error here
+          (it may not file regulatory reports), or `line_item_matches` contains nothing close to
+          what was asked, the data isn't available from this tool.
+
         Holding company vs. bank subsidiary:
         - A holding company (e.g. "JPMorgan Chase", "JPM") and its bank subsidiary
           (e.g. "JPMorgan Chase Bank, N.A.") file separately and report different figures.
@@ -156,63 +162,9 @@ _SNL_DESCRIPTION_BODY = dedent("""
         Function:
             get_snl_bankreg_financial_line_item_from_identifiers(line_item_search="insurance underwriting income share", identifiers=["Wells Fargo"], period_type="ltm", start_year=2025, start_quarter=2, end_year=2025, end_quarter=3)
             get_snl_bankreg_financial_line_item_from_identifiers(line_item_search="other insurance income share", identifiers=["Wells Fargo"], period_type="ltm", start_year=2025, start_quarter=2, end_year=2025, end_quarter=3)
-""").strip()
-
-
-@dataclass(frozen=True, kw_only=True)
-class AlternativeLineItemTool:
-    """Another line-item tool the SNL description can refer the model to."""
-
-    permissions: set[Permission]
-    data_source: str
-    tool_name: str
-
-
-_SNL_ALTERNATIVE_TOOLS = [
-    AlternativeLineItemTool(
-        permissions=VISIBLE_ALPHA_LINE_ITEM_PERMISSIONS,
-        data_source="Visible Alpha",
-        tool_name="get_visible_alpha_financial_line_item_from_identifiers",
-    ),
-    AlternativeLineItemTool(
-        permissions=CAPITAL_IQ_LINE_ITEM_PERMISSIONS,
-        data_source="Capital IQ",
-        tool_name="get_financial_line_item_from_identifiers",
-    ),
-]
-
-
-def describe_snl_tool_for_permissions(permissions: set[Permission]) -> str:
-    """Build the SNL tool description, naming only the alternative tools the user can call."""
-    alternatives = [tool for tool in _SNL_ALTERNATIVE_TOOLS if tool.permissions & permissions]
-    if not alternatives:
-        return f"{_SNL_DESCRIPTION_INTRO}\n\n{_SNL_DESCRIPTION_BODY}"
-    tools = " and ".join(f"`{tool.tool_name}` ({tool.data_source})" for tool in alternatives)
-    sources = " or ".join(tool.data_source for tool in alternatives)
-    referral = dedent(f"""
-        Use it instead of {tools} for these companies.
-
-        Use {sources} instead for:
-        - Companies that are not depository institutions, including insurers, asset managers,
-          and broker-dealers.
-        - A bank metric when the user explicitly asks for {sources} data, or for
-          company-reported figures from earnings releases or 10-K/10-Q filings.
-        - A bank that returns an error here (it may not file regulatory reports) or whose
-          `line_item_matches` contain nothing close to what was asked. Only the most commonly
-          used BankReg metrics are searchable.
     """).strip()
-    return f"{_SNL_DESCRIPTION_INTRO} {referral}\n\n{_SNL_DESCRIPTION_BODY}"
-
-
-class GetSnlBankRegFinancialLineItemFromIdentifiers(KfinanceTool):
-    name: str = "get_snl_bankreg_financial_line_item_from_identifiers"
-    description: str = describe_snl_tool_for_permissions(set(Permission))
     args_schema: Type[BaseModel] = GetSnlBankRegFinancialLineItemFromIdentifiersArgs
-    accepted_permissions: set[Permission] | None = SNL_LINE_ITEM_PERMISSIONS
-
-    def apply_user_permissions(self, permissions: set[Permission]) -> None:
-        """Refer the model only to the line-item tools the user can call."""
-        self.description = describe_snl_tool_for_permissions(permissions)
+    accepted_permissions: set[Permission] | None = {Permission.SnlBankRegPermission}
 
     async def _arun(
         self,

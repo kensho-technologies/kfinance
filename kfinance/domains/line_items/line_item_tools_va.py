@@ -15,13 +15,8 @@ from kfinance.domains.line_items.line_item_models import (
     LineItemResp,
 )
 from kfinance.domains.line_items.line_item_tools import (
-    CAPITAL_IQ_LINE_ITEM_PERMISSIONS,
-    SNL_LINE_ITEM_PERMISSIONS,
-    VISIBLE_ALPHA_LINE_ITEM_PERMISSIONS,
     BaseFinancialLineItemFromIdentifiersArgs,
     GetFinancialLineItemFromIdentifiersResp,
-    PermissionGatedParagraph,
-    describe_for_permissions,
 )
 from kfinance.domains.line_items.response_notes import (
     insert_fiscal_period_notes,
@@ -45,33 +40,13 @@ class GetVisibleAlphaFinancialLineItemFromIdentifiersArgs(BaseFinancialLineItemF
     )
 
 
-_VA_DESCRIPTION_INTRO = (
-    "Get any reported financial metric for a list of identifiers: including company-level,"
-    " segment-level, product-level, and geographic metrics, as well as ratios and per-unit"
-    " figures. This is the primary tool for a specific named metric. The freeform"
-    " `line_item_search` query is matched semantically against a large catalog, so phrase it"
-    " descriptively and prefer this tool before segment- or statement-specific tools."
-    " Returns Visible Alpha data."
-)
-_VA_DESCRIPTION_REFERRALS: list[PermissionGatedParagraph] = [
-    PermissionGatedParagraph(
-        permissions=CAPITAL_IQ_LINE_ITEM_PERMISSIONS,
-        text=(
-            "Prefer this over `get_financial_line_item_from_identifiers` (Capital IQ) unless the user"
-            " asks for Capital IQ data or the requested data is not available in Visible Alpha."
-        ),
-    ),
-    PermissionGatedParagraph(
-        permissions=SNL_LINE_ITEM_PERMISSIONS,
-        text=(
-            "For banks, bank holding companies, savings institutions, and credit unions, use"
-            " `get_snl_bankreg_financial_line_item_from_identifiers` (SNL bank regulatory data)"
-            " instead, unless the user asks for Visible Alpha data or company-reported figures, or"
-            " that tool has no matching data."
-        ),
-    ),
-]
-_VA_DESCRIPTION_BODY = dedent("""
+class GetVisibleAlphaFinancialLineItemFromIdentifiers(KfinanceTool):
+    name: str = "get_visible_alpha_financial_line_item_from_identifiers"
+    description: str = dedent("""
+        Get any reported financial metric for a list of identifiers: including company-level, segment-level, product-level, and geographic metrics, as well as ratios and per-unit figures. This is the primary tool for a specific named metric. The freeform `line_item_search` query is matched semantically against a large catalog, so phrase it descriptively and prefer this tool before segment- or statement-specific tools.
+
+        Returns Visible Alpha data. Prefer this over `get_financial_line_item_from_identifiers` (Capital IQ) unless the user asks for Capital IQ data or the requested data is not available in Visible Alpha.
+
         - Returns reported (actual, historical) figures. For forward-looking forecasts or consensus expectations, use `get_visible_alpha_consensus_estimates_from_identifiers` instead.
         - For a ratio, percentage, or proportion, prefer a pre-computed ratio metric from the results or `top_ranked_alternatives`, if available, over fetching a single raw component.
         - When possible, pass multiple identifiers in a single call rather than making multiple calls.
@@ -97,28 +72,9 @@ _VA_DESCRIPTION_BODY = dedent("""
 
         Query: "Get AAPL revenue in EUR"
         Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="revenue", identifiers=["AAPL"], currency="EUR")
-""").strip()
-
-
-class GetVisibleAlphaFinancialLineItemFromIdentifiers(KfinanceTool):
-    name: str = "get_visible_alpha_financial_line_item_from_identifiers"
-    description: str = describe_for_permissions(
-        intro=_VA_DESCRIPTION_INTRO,
-        gated_paragraphs=_VA_DESCRIPTION_REFERRALS,
-        body=_VA_DESCRIPTION_BODY,
-        permissions=set(Permission),
-    )
+    """).strip()
     args_schema: Type[BaseModel] = GetVisibleAlphaFinancialLineItemFromIdentifiersArgs
-    accepted_permissions: set[Permission] | None = VISIBLE_ALPHA_LINE_ITEM_PERMISSIONS
-
-    def apply_user_permissions(self, permissions: set[Permission]) -> None:
-        """Refer the model only to the line-item tools the user can call."""
-        self.description = describe_for_permissions(
-            intro=_VA_DESCRIPTION_INTRO,
-            gated_paragraphs=_VA_DESCRIPTION_REFERRALS,
-            body=_VA_DESCRIPTION_BODY,
-            permissions=permissions,
-        )
+    accepted_permissions: set[Permission] | None = {Permission.VisibleAlphaPermission}
 
     async def _arun(
         self,

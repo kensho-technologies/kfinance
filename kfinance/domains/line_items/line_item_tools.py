@@ -1,5 +1,4 @@
 from collections import defaultdict
-from dataclasses import dataclass
 from difflib import SequenceMatcher
 from textwrap import dedent
 from typing import Any, Literal, Type, cast
@@ -168,57 +167,11 @@ class GetFinancialLineItemFromIdentifiersResp(ToolRespWithIdInfoAndErrors[LineIt
     requested_line_item: str
 
 
-# The permissions that grant each line-item tool, so each tool can refer the model to the others
-# only when the user can call them.
-CAPITAL_IQ_LINE_ITEM_PERMISSIONS = {
-    Permission.StatementsPermission,
-    Permission.PrivateCompanyFinancialsPermission,
-}
-VISIBLE_ALPHA_LINE_ITEM_PERMISSIONS = {Permission.VisibleAlphaPermission}
-SNL_LINE_ITEM_PERMISSIONS = {Permission.SnlBankRegPermission}
+class GetFinancialLineItemFromIdentifiers(KfinanceTool):
+    name: str = "get_financial_line_item_from_identifiers"
+    description: str = dedent("""
+        Get the financial line item associated with a list of identifiers. Returns Capital IQ data.
 
-
-@dataclass(frozen=True, kw_only=True)
-class PermissionGatedParagraph:
-    """A tool description paragraph shown only to users holding one of `permissions`."""
-
-    permissions: set[Permission]
-    text: str
-
-
-def describe_for_permissions(
-    *,
-    intro: str,
-    gated_paragraphs: list[PermissionGatedParagraph],
-    body: str,
-    permissions: set[Permission],
-) -> str:
-    """Join a tool description, keeping only the gated paragraphs the user's permissions allow."""
-    allowed = [p.text for p in gated_paragraphs if p.permissions & permissions]
-    return "\n\n".join([intro, *allowed, body])
-
-
-_CIQ_DESCRIPTION_INTRO = (
-    "Get the financial line item associated with a list of identifiers. Returns Capital IQ data."
-)
-_CIQ_DESCRIPTION_REFERRALS: list[PermissionGatedParagraph] = [
-    PermissionGatedParagraph(
-        permissions=VISIBLE_ALPHA_LINE_ITEM_PERMISSIONS,
-        text=(
-            "Prefer `get_visible_alpha_financial_line_item_from_identifiers` (Visible Alpha) for most"
-            " companies, unless the user asks for Capital IQ data or Visible Alpha has no matching data."
-        ),
-    ),
-    PermissionGatedParagraph(
-        permissions=SNL_LINE_ITEM_PERMISSIONS,
-        text=(
-            "For banks, bank holding companies, savings institutions, and credit unions, prefer"
-            " `get_snl_bankreg_financial_line_item_from_identifiers` (SNL bank regulatory data), unless"
-            " the user asks for Capital IQ data or that tool has no matching data."
-        ),
-    ),
-]
-_CIQ_DESCRIPTION_BODY = dedent("""
         - When possible, pass multiple identifiers in a single call rather than making multiple calls.
         - To fetch the most recent value, leave all time parameters as null.
         - Line item names are case-insensitive, use underscores, and support common aliases (e.g., 'revenue' and 'normal_revenue' return the same data).
@@ -245,28 +198,12 @@ _CIQ_DESCRIPTION_BODY = dedent("""
         Function: get_financial_line_item_from_identifiers(line_item="revenue", identifiers=["AAPL", "MSFT"], period_type="annual", calendar_type="calendar", start_year=2023, end_year=2023)
 
         Note: This tool automatically includes explanatory notes about data sources, fiscal period warnings, and terminology guidelines.
-""").strip()
-
-
-class GetFinancialLineItemFromIdentifiers(KfinanceTool):
-    name: str = "get_financial_line_item_from_identifiers"
-    description: str = describe_for_permissions(
-        intro=_CIQ_DESCRIPTION_INTRO,
-        gated_paragraphs=_CIQ_DESCRIPTION_REFERRALS,
-        body=_CIQ_DESCRIPTION_BODY,
-        permissions=set(Permission),
-    )
+    """).strip()
     args_schema: Type[BaseModel] = GetFinancialLineItemFromIdentifiersArgs
-    accepted_permissions: set[Permission] | None = CAPITAL_IQ_LINE_ITEM_PERMISSIONS
-
-    def apply_user_permissions(self, permissions: set[Permission]) -> None:
-        """Refer the model only to the line-item tools the user can call."""
-        self.description = describe_for_permissions(
-            intro=_CIQ_DESCRIPTION_INTRO,
-            gated_paragraphs=_CIQ_DESCRIPTION_REFERRALS,
-            body=_CIQ_DESCRIPTION_BODY,
-            permissions=permissions,
-        )
+    accepted_permissions: set[Permission] | None = {
+        Permission.StatementsPermission,
+        Permission.PrivateCompanyFinancialsPermission,
+    }
 
     async def _arun(
         self,
