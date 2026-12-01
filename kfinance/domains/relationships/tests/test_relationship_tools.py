@@ -1,8 +1,12 @@
 import httpx2
+from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import BaseModel, ValidationError
 import pytest
 from strenum import StrEnum
+from syrupy.assertion import SnapshotAssertion
 
+from kfinance.client.kfinance import Client
+from kfinance.client.permission_models import Permission
 from kfinance.conftest import SPGI_ID_TRIPLE
 from kfinance.domains.relationships.relationship_models import (
     BusinessRelationshipType,
@@ -15,6 +19,7 @@ from kfinance.domains.relationships.relationship_models import (
 from kfinance.domains.relationships.relationship_tools import (
     GetBusinessRelationshipFromIdentifiersArgs,
     GetCompanyRelationshipFromIdentifiersArgs,
+    GetRelationshipFromIdentifiers,
     GetRelationshipFromIdentifiersResp,
     fetch_relationship_from_company_id,
     get_relationship_from_identifiers,
@@ -216,3 +221,28 @@ class TestRelationshipTypeEnums:
 
         with pytest.raises(ValidationError):
             args_model.model_validate({"identifiers": ["SPGI"], "relationship_type": invalid_value})
+
+
+@pytest.mark.parametrize(
+    "permissions",
+    [
+        pytest.param(None, id="default"),
+        pytest.param({Permission.BusinessRelationshipsPermission}, id="business"),
+        pytest.param({Permission.CompanyRelationshipsPermission}, id="company"),
+        pytest.param(
+            {
+                Permission.BusinessRelationshipsPermission,
+                Permission.CompanyRelationshipsPermission,
+            },
+            id="business+company",
+        ),
+    ],
+)
+def test_tool_definition_snapshot(
+    mock_client: Client, permissions: set[Permission] | None, snapshot: SnapshotAssertion
+) -> None:
+    """The name, description, and argument schema served for each relationship entitlement."""
+    tool = GetRelationshipFromIdentifiers(kfinance_client=mock_client)
+    if permissions is not None:
+        tool.apply_user_permissions(permissions)
+    assert convert_to_openai_tool(tool) == snapshot

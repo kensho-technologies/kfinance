@@ -1,0 +1,332 @@
+# serializer version: 1
+# name: test_default_tool_definition_snapshot
+  dict({
+    'function': dict({
+      'description': '''
+        Get any reported financial metric for a list of identifiers: including company-level, segment-level, product-level, and geographic metrics, as well as ratios and per-unit figures. This is the primary tool for a specific named metric. The freeform `line_item_search` query is matched semantically against a large catalog, so phrase it descriptively and prefer this tool before segment- or statement-specific tools. Returns Visible Alpha data.
+        
+        Prefer this over `get_financial_line_item_from_identifiers` (Capital IQ) unless the user asks for Capital IQ data or the requested data is not available in Visible Alpha.
+        
+        For banks, bank holding companies, savings institutions, and credit unions, use `get_snl_bankreg_financial_line_item_from_identifiers` (SNL bank regulatory data) instead, unless the user asks for Visible Alpha data or company-reported figures, or that tool has no matching data.
+        
+        - Returns reported (actual, historical) figures. For forward-looking forecasts or consensus expectations, use `get_visible_alpha_consensus_estimates_from_identifiers` instead.
+        - For a ratio, percentage, or proportion, prefer a pre-computed ratio metric from the results or `top_ranked_alternatives`, if available, over fetching a single raw component.
+        - When possible, pass multiple identifiers in a single call rather than making multiple calls.
+        - To fetch the most recent value, leave all time parameters as null.
+        - To filter by time, use either absolute time (start_year, end_year, start_quarter, end_quarter) OR relative time (num_periods, num_periods_back)—but not both.
+        - Set calendar_type based on how the query references the time period—use "fiscal" for fiscal year references and "calendar" for calendar year references.
+        - When calendar_type=None, it defaults to 'fiscal'.
+        - Exception: with multiple identifiers and absolute time, calendar_type=None defaults to 'calendar' for cross-company comparability; calendar_type='fiscal' returns fiscal data but should not be compared across companies since fiscal years have different end dates.
+        
+        Examples:
+        Query: "Get MSFT and AAPL revenue and gross profit quarterly"
+        Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="total revenue", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+        Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="gross profit", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+        
+        Query: "How much money did TSMC make for 5nm wafers"
+        Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="revenue from 5nm wafers", identifiers=["TSMC"])
+        
+        Query: "Tesla automotive gross margin for FY2023"
+        Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="automotive gross margin", identifiers=["Tesla"], period_type="annual", calendar_type="fiscal", start_year=2023, end_year=2023)
+        
+        Query: "Most recent three quarters except one ppe for Exxon and Hasbro"
+        Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="property plant and equipment", period_type="quarterly", num_periods=2, num_periods_back=1, identifiers=["Exxon", "Hasbro"])
+        
+        Query: "Get AAPL revenue in EUR"
+        Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="revenue", identifiers=["AAPL"], currency="EUR")
+      ''',
+      'name': 'get_visible_alpha_financial_line_item_from_identifiers',
+      'parameters': dict({
+        'properties': dict({
+          'calendar_type': dict({
+            'anyOf': list([
+              dict({
+                'enum': list([
+                  'fiscal',
+                  'calendar',
+                ]),
+                'title': 'CalendarType',
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'description': 'Fiscal year or calendar year',
+          }),
+          'currency': dict({
+            'anyOf': list([
+              dict({
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'description': "ISO 4217 currency code to return values in (e.g. 'USD', 'EUR'). Defaults to the reporting currency if not specified.",
+          }),
+          'end_quarter': dict({
+            'anyOf': list([
+              dict({
+                'enum': list([
+                  '1',
+                  '2',
+                  '3',
+                  '4',
+                ]),
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'description': 'Ending quarter (1-4). Only used when period_type is quarterly.',
+          }),
+          'end_year': dict({
+            'anyOf': list([
+              dict({
+                'type': 'integer',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'description': 'The ending year for the data range. Use null for the most recent data.',
+          }),
+          'identifiers': dict({
+            'description': 'The identifiers, which can be a list of ticker symbols, ISINs, CUSIPs, company names, or company_ids',
+            'items': dict({
+              'type': 'string',
+            }),
+            'minItems': 1,
+            'type': 'array',
+          }),
+          'line_item_search': dict({
+            'description': 'The financial metric, business measure, or quantitative data point to retrieve. Use descriptive natural language. Preserve the specificity of what the user asked for; keep any product, model, series, segment, or region qualifiers they named rather than generalizing to a broader metric. When the user names several distinct items, make a separate call per item using its specific name.',
+            'type': 'string',
+          }),
+          'num_periods': dict({
+            'anyOf': list([
+              dict({
+                'description': 'The number of periods to retrieve data for (1-99)',
+                'maximum': 99,
+                'minimum': 1,
+                'type': 'integer',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'description': 'The number of periods to retrieve data for (1-99)',
+          }),
+          'num_periods_back': dict({
+            'anyOf': list([
+              dict({
+                'description': 'The end period of the data range expressed as number of periods back relative to the present period (0-99)',
+                'maximum': 99,
+                'minimum': 0,
+                'type': 'integer',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'description': 'The end period of the data range expressed as number of periods back relative to the present period (0-99)',
+          }),
+          'period_type': dict({
+            'anyOf': list([
+              dict({
+                'enum': list([
+                  'annual',
+                  'quarterly',
+                  'semi_annual',
+                ]),
+                'title': 'EstimatePeriodType',
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'description': 'The period type (annual, quarterly, or semi_annual)',
+          }),
+          'start_quarter': dict({
+            'anyOf': list([
+              dict({
+                'enum': list([
+                  '1',
+                  '2',
+                  '3',
+                  '4',
+                ]),
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'description': 'Starting quarter (1-4). Only used when period_type is quarterly.',
+          }),
+          'start_year': dict({
+            'anyOf': list([
+              dict({
+                'type': 'integer',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'description': 'The starting year for the data range. Use null for the most recent data.',
+          }),
+        }),
+        'required': list([
+          'identifiers',
+          'line_item_search',
+        ]),
+        'type': 'object',
+      }),
+    }),
+    'type': 'function',
+  })
+# ---
+# name: test_description_for_profile_snapshot[ciq+va+snl]
+  '''
+  Get any reported financial metric for a list of identifiers: including company-level, segment-level, product-level, and geographic metrics, as well as ratios and per-unit figures. This is the primary tool for a specific named metric. The freeform `line_item_search` query is matched semantically against a large catalog, so phrase it descriptively and prefer this tool before segment- or statement-specific tools. Returns Visible Alpha data.
+  
+  Prefer this over `get_financial_line_item_from_identifiers` (Capital IQ) unless the user asks for Capital IQ data or the requested data is not available in Visible Alpha.
+  
+  For banks, bank holding companies, savings institutions, and credit unions, use `get_snl_bankreg_financial_line_item_from_identifiers` (SNL bank regulatory data) instead, unless the user asks for Visible Alpha data or company-reported figures, or that tool has no matching data.
+  
+  - Returns reported (actual, historical) figures. For forward-looking forecasts or consensus expectations, use `get_visible_alpha_consensus_estimates_from_identifiers` instead.
+  - For a ratio, percentage, or proportion, prefer a pre-computed ratio metric from the results or `top_ranked_alternatives`, if available, over fetching a single raw component.
+  - When possible, pass multiple identifiers in a single call rather than making multiple calls.
+  - To fetch the most recent value, leave all time parameters as null.
+  - To filter by time, use either absolute time (start_year, end_year, start_quarter, end_quarter) OR relative time (num_periods, num_periods_back)—but not both.
+  - Set calendar_type based on how the query references the time period—use "fiscal" for fiscal year references and "calendar" for calendar year references.
+  - When calendar_type=None, it defaults to 'fiscal'.
+  - Exception: with multiple identifiers and absolute time, calendar_type=None defaults to 'calendar' for cross-company comparability; calendar_type='fiscal' returns fiscal data but should not be compared across companies since fiscal years have different end dates.
+  
+  Examples:
+  Query: "Get MSFT and AAPL revenue and gross profit quarterly"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="total revenue", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="gross profit", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+  
+  Query: "How much money did TSMC make for 5nm wafers"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="revenue from 5nm wafers", identifiers=["TSMC"])
+  
+  Query: "Tesla automotive gross margin for FY2023"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="automotive gross margin", identifiers=["Tesla"], period_type="annual", calendar_type="fiscal", start_year=2023, end_year=2023)
+  
+  Query: "Most recent three quarters except one ppe for Exxon and Hasbro"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="property plant and equipment", period_type="quarterly", num_periods=2, num_periods_back=1, identifiers=["Exxon", "Hasbro"])
+  
+  Query: "Get AAPL revenue in EUR"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="revenue", identifiers=["AAPL"], currency="EUR")
+  '''
+# ---
+# name: test_description_for_profile_snapshot[ciq+va]
+  '''
+  Get any reported financial metric for a list of identifiers: including company-level, segment-level, product-level, and geographic metrics, as well as ratios and per-unit figures. This is the primary tool for a specific named metric. The freeform `line_item_search` query is matched semantically against a large catalog, so phrase it descriptively and prefer this tool before segment- or statement-specific tools. Returns Visible Alpha data.
+  
+  Prefer this over `get_financial_line_item_from_identifiers` (Capital IQ) unless the user asks for Capital IQ data or the requested data is not available in Visible Alpha.
+  
+  - Returns reported (actual, historical) figures. For forward-looking forecasts or consensus expectations, use `get_visible_alpha_consensus_estimates_from_identifiers` instead.
+  - For a ratio, percentage, or proportion, prefer a pre-computed ratio metric from the results or `top_ranked_alternatives`, if available, over fetching a single raw component.
+  - When possible, pass multiple identifiers in a single call rather than making multiple calls.
+  - To fetch the most recent value, leave all time parameters as null.
+  - To filter by time, use either absolute time (start_year, end_year, start_quarter, end_quarter) OR relative time (num_periods, num_periods_back)—but not both.
+  - Set calendar_type based on how the query references the time period—use "fiscal" for fiscal year references and "calendar" for calendar year references.
+  - When calendar_type=None, it defaults to 'fiscal'.
+  - Exception: with multiple identifiers and absolute time, calendar_type=None defaults to 'calendar' for cross-company comparability; calendar_type='fiscal' returns fiscal data but should not be compared across companies since fiscal years have different end dates.
+  
+  Examples:
+  Query: "Get MSFT and AAPL revenue and gross profit quarterly"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="total revenue", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="gross profit", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+  
+  Query: "How much money did TSMC make for 5nm wafers"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="revenue from 5nm wafers", identifiers=["TSMC"])
+  
+  Query: "Tesla automotive gross margin for FY2023"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="automotive gross margin", identifiers=["Tesla"], period_type="annual", calendar_type="fiscal", start_year=2023, end_year=2023)
+  
+  Query: "Most recent three quarters except one ppe for Exxon and Hasbro"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="property plant and equipment", period_type="quarterly", num_periods=2, num_periods_back=1, identifiers=["Exxon", "Hasbro"])
+  
+  Query: "Get AAPL revenue in EUR"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="revenue", identifiers=["AAPL"], currency="EUR")
+  '''
+# ---
+# name: test_description_for_profile_snapshot[va+snl]
+  '''
+  Get any reported financial metric for a list of identifiers: including company-level, segment-level, product-level, and geographic metrics, as well as ratios and per-unit figures. This is the primary tool for a specific named metric. The freeform `line_item_search` query is matched semantically against a large catalog, so phrase it descriptively and prefer this tool before segment- or statement-specific tools. Returns Visible Alpha data.
+  
+  For banks, bank holding companies, savings institutions, and credit unions, use `get_snl_bankreg_financial_line_item_from_identifiers` (SNL bank regulatory data) instead, unless the user asks for Visible Alpha data or company-reported figures, or that tool has no matching data.
+  
+  - Returns reported (actual, historical) figures. For forward-looking forecasts or consensus expectations, use `get_visible_alpha_consensus_estimates_from_identifiers` instead.
+  - For a ratio, percentage, or proportion, prefer a pre-computed ratio metric from the results or `top_ranked_alternatives`, if available, over fetching a single raw component.
+  - When possible, pass multiple identifiers in a single call rather than making multiple calls.
+  - To fetch the most recent value, leave all time parameters as null.
+  - To filter by time, use either absolute time (start_year, end_year, start_quarter, end_quarter) OR relative time (num_periods, num_periods_back)—but not both.
+  - Set calendar_type based on how the query references the time period—use "fiscal" for fiscal year references and "calendar" for calendar year references.
+  - When calendar_type=None, it defaults to 'fiscal'.
+  - Exception: with multiple identifiers and absolute time, calendar_type=None defaults to 'calendar' for cross-company comparability; calendar_type='fiscal' returns fiscal data but should not be compared across companies since fiscal years have different end dates.
+  
+  Examples:
+  Query: "Get MSFT and AAPL revenue and gross profit quarterly"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="total revenue", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="gross profit", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+  
+  Query: "How much money did TSMC make for 5nm wafers"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="revenue from 5nm wafers", identifiers=["TSMC"])
+  
+  Query: "Tesla automotive gross margin for FY2023"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="automotive gross margin", identifiers=["Tesla"], period_type="annual", calendar_type="fiscal", start_year=2023, end_year=2023)
+  
+  Query: "Most recent three quarters except one ppe for Exxon and Hasbro"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="property plant and equipment", period_type="quarterly", num_periods=2, num_periods_back=1, identifiers=["Exxon", "Hasbro"])
+  
+  Query: "Get AAPL revenue in EUR"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="revenue", identifiers=["AAPL"], currency="EUR")
+  '''
+# ---
+# name: test_description_for_profile_snapshot[va]
+  '''
+  Get any reported financial metric for a list of identifiers: including company-level, segment-level, product-level, and geographic metrics, as well as ratios and per-unit figures. This is the primary tool for a specific named metric. The freeform `line_item_search` query is matched semantically against a large catalog, so phrase it descriptively and prefer this tool before segment- or statement-specific tools. Returns Visible Alpha data.
+  
+  - Returns reported (actual, historical) figures. For forward-looking forecasts or consensus expectations, use `get_visible_alpha_consensus_estimates_from_identifiers` instead.
+  - For a ratio, percentage, or proportion, prefer a pre-computed ratio metric from the results or `top_ranked_alternatives`, if available, over fetching a single raw component.
+  - When possible, pass multiple identifiers in a single call rather than making multiple calls.
+  - To fetch the most recent value, leave all time parameters as null.
+  - To filter by time, use either absolute time (start_year, end_year, start_quarter, end_quarter) OR relative time (num_periods, num_periods_back)—but not both.
+  - Set calendar_type based on how the query references the time period—use "fiscal" for fiscal year references and "calendar" for calendar year references.
+  - When calendar_type=None, it defaults to 'fiscal'.
+  - Exception: with multiple identifiers and absolute time, calendar_type=None defaults to 'calendar' for cross-company comparability; calendar_type='fiscal' returns fiscal data but should not be compared across companies since fiscal years have different end dates.
+  
+  Examples:
+  Query: "Get MSFT and AAPL revenue and gross profit quarterly"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="total revenue", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="gross profit", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+  
+  Query: "How much money did TSMC make for 5nm wafers"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="revenue from 5nm wafers", identifiers=["TSMC"])
+  
+  Query: "Tesla automotive gross margin for FY2023"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="automotive gross margin", identifiers=["Tesla"], period_type="annual", calendar_type="fiscal", start_year=2023, end_year=2023)
+  
+  Query: "Most recent three quarters except one ppe for Exxon and Hasbro"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="property plant and equipment", period_type="quarterly", num_periods=2, num_periods_back=1, identifiers=["Exxon", "Hasbro"])
+  
+  Query: "Get AAPL revenue in EUR"
+  Function: get_visible_alpha_financial_line_item_from_identifiers(line_item_search="revenue", identifiers=["AAPL"], currency="EUR")
+  '''
+# ---

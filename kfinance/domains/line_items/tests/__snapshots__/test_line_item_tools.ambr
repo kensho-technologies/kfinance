@@ -1,0 +1,822 @@
+# serializer version: 1
+# name: test_default_tool_definition_snapshot
+  dict({
+    'function': dict({
+      'description': '''
+        Get the financial line item associated with a list of identifiers. Returns Capital IQ data.
+        
+        Prefer `get_visible_alpha_financial_line_item_from_identifiers` (Visible Alpha) for most companies, unless the user asks for Capital IQ data or Visible Alpha has no matching data.
+        
+        For banks, bank holding companies, savings institutions, and credit unions, prefer `get_snl_bankreg_financial_line_item_from_identifiers` (SNL bank regulatory data), unless the user asks for Capital IQ data or that tool has no matching data.
+        
+        - When possible, pass multiple identifiers in a single call rather than making multiple calls.
+        - To fetch the most recent value, leave all time parameters as null.
+        - Line item names are case-insensitive, use underscores, and support common aliases (e.g., 'revenue' and 'normal_revenue' return the same data).
+        - To filter by time, use either absolute time (start_year, end_year, start_quarter, end_quarter) OR relative time (num_periods, num_periods_back)—but not both.
+        - Set calendar_type based on how the query references the time period—use "fiscal" for fiscal year references and "calendar" for calendar year references.
+        - When calendar_type=None, it defaults to 'fiscal'.
+        - Exception: with multiple identifiers and absolute time, calendar_type=None defaults to 'calendar' for cross-company comparability; calendar_type='fiscal' returns fiscal data but should not be compared across companies since fiscal years have different end dates.
+        
+        Examples:
+        Query: "Get MSFT and AAPL revenue and gross profit quarterly"
+        Function: get_financial_line_item_from_identifiers(line_item="revenue", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+        Function: get_financial_line_item_from_identifiers(line_item="gross_profit", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+        
+        Query: "General Electric's ebt excluding unusual items for FY2023"
+        Function: get_financial_line_item_from_identifiers(line_item="ebt_excluding_unusual_items", identifiers=["General Electric"], period_type="annual", calendar_type="fiscal", start_year=2023, end_year=2023)
+        
+        Query: "What is the most recent three quarters except one ppe for Exxon and Hasbro?"
+        Function: get_financial_line_item_from_identifiers(line_item="ppe", period_type="quarterly", num_periods=2, num_periods_back=1, identifiers=["Exxon", "Hasbro"])
+        
+        Query: "What are the ytd operating income values for Hilton for the calendar year 2022?"
+        Function: get_financial_line_item_from_identifiers(line_item="operating_income", period_type="ytd", calendar_type="calendar", start_year=2022, end_year=2022, identifiers=["Hilton"])
+        
+        Query: "Compare AAPL and MSFT revenue for 2023"
+        Function: get_financial_line_item_from_identifiers(line_item="revenue", identifiers=["AAPL", "MSFT"], period_type="annual", calendar_type="calendar", start_year=2023, end_year=2023)
+        
+        Note: This tool automatically includes explanatory notes about data sources, fiscal period warnings, and terminology guidelines.
+      ''',
+      'name': 'get_financial_line_item_from_identifiers',
+      'parameters': dict({
+        'properties': dict({
+          'calendar_type': dict({
+            'anyOf': list([
+              dict({
+                'enum': list([
+                  'fiscal',
+                  'calendar',
+                ]),
+                'title': 'CalendarType',
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'description': 'Fiscal year or calendar year',
+          }),
+          'end_quarter': dict({
+            'anyOf': list([
+              dict({
+                'enum': list([
+                  '1',
+                  '2',
+                  '3',
+                  '4',
+                ]),
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'description': 'Ending quarter (1-4). Only used when period_type is quarterly.',
+          }),
+          'end_year': dict({
+            'anyOf': list([
+              dict({
+                'type': 'integer',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'description': 'The ending year for the data range. Use null for the most recent data.',
+          }),
+          'identifiers': dict({
+            'description': 'The identifiers, which can be a list of ticker symbols, ISINs, CUSIPs, company names, or company_ids',
+            'items': dict({
+              'type': 'string',
+            }),
+            'minItems': 1,
+            'type': 'array',
+          }),
+          'line_item': dict({
+            'description': 'The type of financial line_item requested',
+            'enum': list([
+              'regular_revenue',
+              'normal_revenue',
+              'operating_revenue',
+              'finance_division_revenue',
+              'insurance_division_revenue',
+              'revenue_from_sale_of_assets',
+              'revenue_from_sale_of_investments',
+              'revenue_from_interest_and_investment_income',
+              'other_revenue',
+              'total_other_revenue',
+              'fees_and_other_income',
+              'total_revenue',
+              'combined_revenue',
+              'revenue',
+              'cost_of_goods_sold',
+              'cogs',
+              'finance_division_operating_expense',
+              'operating_expense_finance_division',
+              'insurance_division_operating_expense',
+              'operating_expense_insurance_division',
+              'finance_division_interest_expense',
+              'interest_expense_finance_division',
+              'cost_of_revenue',
+              'cor',
+              'gross_profit',
+              'selling_general_and_admin_expense',
+              'selling_general_and_admin',
+              'selling_general_and_admin_cost',
+              'sg_and_a',
+              'sga',
+              'exploration_and_drilling_costs',
+              'exploration_and_drilling_expense',
+              'provision_for_bad_debts',
+              'provision_for_bad_debt',
+              'pre_opening_costs',
+              'pre_opening_expense',
+              'total_selling_general_and_admin_expense',
+              'total_selling_general_and_admin',
+              'total_selling_general_and_admin_cost',
+              'total_sga',
+              'research_and_development_expense',
+              'r_and_d_cost',
+              'r_and_d_expense',
+              'research_and_development_cost',
+              'rnd_cost',
+              'rnd_expense',
+              'depreciation_and_amortization',
+              'd_and_a',
+              'dna',
+              'amortization_of_goodwill_and_intangibles',
+              'impairment_of_oil_gas_and_mineral_properties',
+              'impairment_o_and_g',
+              'impairment_of_oil_and_gas',
+              'total_depreciation_and_amortization',
+              'total_d_and_a',
+              'total_dna',
+              'other_operating_expense',
+              'total_other_operating_expense',
+              'total_operating_expense',
+              'operating_expense',
+              'operating_income',
+              'interest_expense',
+              'interest_and_investment_income',
+              'net_interest_expense',
+              'income_from_affiliates',
+              'currency_exchange_gains',
+              'other_non_operating_income',
+              'total_other_non_operating_income',
+              'ebt_excluding_unusual_items',
+              'earnings_before_taxes_excluding_unusual_items',
+              'restructuring_charges',
+              'merger_charges',
+              'merger_and_restructuring_charges',
+              'impairment_of_goodwill',
+              'gain_from_sale_of_assets',
+              'gain_from_sale_of_investments',
+              'asset_writedown',
+              'in_process_research_and_development_expense',
+              'in_process_r_and_d_cost',
+              'in_process_r_and_d_expense',
+              'in_process_research_and_development_cost',
+              'in_process_rnd_cost',
+              'in_process_rnd_expense',
+              'insurance_settlements',
+              'legal_settlements',
+              'other_unusual_items',
+              'total_other_unusual_items',
+              'total_unusual_items',
+              'unusual_items',
+              'ebt_including_unusual_items',
+              'earnings_before_taxes_including_unusual_items',
+              'income_tax_expense',
+              'income_tax',
+              'income_taxes',
+              'earnings_from_continued_operations',
+              'continued_operations_earnings',
+              'earnings_from_discontinued_operations',
+              'discontinued_operations_earnings',
+              'extraordinary_item_and_accounting_change',
+              'net_income_to_company',
+              'minority_interest_in_earnings',
+              'net_income_to_minority_interest',
+              'net_income',
+              'premium_on_redemption_of_preferred_stock',
+              'preferred_stock_dividend',
+              'other_preferred_stock_adjustments',
+              'other_adjustments_to_net_income',
+              'preferred_dividends_and_other_adjustments',
+              'net_income_allocable_to_general_partner',
+              'net_income_to_common_shareholders_including_extra_items',
+              'net_income_to_common_shareholders_excluding_extra_items',
+              'cash_and_equivalents',
+              'cash',
+              'cash_and_cash_equivalents',
+              'short_term_investments',
+              'trading_asset_securities',
+              'total_cash_and_short_term_investments',
+              'cash_and_short_term_investments',
+              'accounts_receivable',
+              'current_accounts_receivable',
+              'short_term_accounts_receivable',
+              'other_receivables',
+              'current_other_receivables',
+              'short_term_other_receivables',
+              'notes_receivable',
+              'current_notes_receivable',
+              'short_term_notes_receivable',
+              'total_receivables',
+              'current_total_receivable',
+              'current_total_receivables',
+              'short_term_total_receivable',
+              'short_term_total_receivables',
+              'total_receivable',
+              'inventory',
+              'inventories',
+              'prepaid_expense',
+              'prepaid_expenses',
+              'finance_division_loans_and_leases_short_term',
+              'finance_division_short_term_loans_and_leases',
+              'short_term_finance_division_loans_and_leases',
+              'short_term_loans_and_leases_of_the_finance_division',
+              'finance_division_other_current_assets',
+              'finance_division_other_short_term_assets',
+              'other_current_assets_of_the_finance_division',
+              'other_short_term_assets_of_the_finance_division',
+              'loans_held_for_sale',
+              'deferred_tax_asset_current_portion',
+              'current_deferred_tax_asset',
+              'short_term_deferred_tax_asset',
+              'restricted_cash',
+              'other_current_assets',
+              'total_current_assets',
+              'current_assets',
+              'short_term_assets',
+              'total_short_term_assets',
+              'gross_property_plant_and_equipment',
+              'gppe',
+              'gross_ppe',
+              'accumulated_depreciation',
+              'net_property_plant_and_equipment',
+              'net_ppe',
+              'nppe',
+              'ppe',
+              'property_plant_and_equipment',
+              'long_term_investments',
+              'non_current_investments',
+              'goodwill',
+              'other_intangibles',
+              'finance_division_loans_and_leases_long_term',
+              'finance_division_long_term_loans_and_leases',
+              'long_term_finance_division_loans_and_leases',
+              'long_term_loans_and_leases_of_the_finance_division',
+              'finance_division_other_non_current_assets',
+              'finance_division_other_long_term_assets',
+              'other_long_term_assets_of_the_finance_division',
+              'other_non_current_assets_of_the_finance_division',
+              'long_term_accounts_receivable',
+              'non_current_accounts_receivable',
+              'long_term_loans_receivable',
+              'loans_receivable',
+              'non_current_loans_receivable',
+              'long_term_deferred_tax_assets',
+              'non_current_deferred_tax_assets',
+              'long_term_deferred_charges',
+              'non_current_deferred_charges',
+              'other_long_term_assets',
+              'long_term_other_assets',
+              'non_current_other_assets',
+              'other_non_current_assets',
+              'total_assets',
+              'assets',
+              'accounts_payable',
+              'accrued_expenses',
+              'short_term_borrowings',
+              'current_borrowing',
+              'current_borrowings',
+              'short_term_borrowing',
+              'current_portion_of_long_term_debt',
+              'current_portion_of_lt_debt',
+              'current_portion_of_non_current_debt',
+              'current_portion_of_capital_leases',
+              'current_portion_of_cap_leases',
+              'current_portion_of_capitalized_leases',
+              'current_portion_of_leases',
+              'current_portion_of_long_term_debt_and_capital_leases',
+              'current_portion_of_long_term_debt_and_capitalized_leases',
+              'current_portion_of_lt_debt_and_cap_leases',
+              'current_portion_of_non_current_debt_and_capital_leases',
+              'current_portion_of_non_current_debt_and_capitalized_leases',
+              'total_current_portion_of_long_term_debt_and_capital_leases',
+              'total_current_portion_of_long_term_debt_and_capitalized_leases',
+              'total_current_portion_of_lt_debt_and_cap_leases',
+              'total_current_portion_of_non_current_debt_and_capital_leases',
+              'total_current_portion_of_non_current_debt_and_capitalized_leases',
+              'finance_division_debt_current_portion',
+              'finance_division_other_current_liabilities',
+              'current_income_taxes_payable',
+              'current_portion_of_income_taxes_payable',
+              'current_unearned_revenue',
+              'current_portion_of_unearned_revenue',
+              'current_deferred_tax_liability',
+              'other_current_liability',
+              'other_current_liabilities',
+              'total_current_liabilities',
+              'current_liabilities',
+              'long_term_debt',
+              'non_current_debt',
+              'capital_leases',
+              'capitalized_leases',
+              'long_term_leases',
+              'finance_division_debt_non_current_portion',
+              'finance_division_debt_long_term_portion',
+              'finance_division_long_term_debt',
+              'finance_division_non_current_debt',
+              'finance_division_other_non_current_liabilities',
+              'finance_division_other_long_term_liabilities',
+              'non_current_unearned_revenue',
+              'long_term_unearned_revenue',
+              'pension_and_other_post_retirement_benefit',
+              'non_current_deferred_tax_liability',
+              'other_non_current_liabilities',
+              'long_term_other_liabilities',
+              'non_current_other_liabilities',
+              'other_long_term_liabilities',
+              'total_liabilities',
+              'liabilities',
+              'preferred_stock_redeemable',
+              'redeemable_preferred_stock',
+              'preferred_stock_non_redeemable',
+              'non_redeemable_preferred_stock',
+              'preferred_stock_convertible',
+              'convertible_preferred_stock',
+              'preferred_stock_other',
+              'other_preferred_stock',
+              'preferred_stock_additional_paid_in_capital',
+              'additional_paid_in_capital_preferred_stock',
+              'preferred_stock_equity_adjustment',
+              'equity_adjustment_preferred_stock',
+              'treasury_stock_preferred_stock_convertible',
+              'treasury_convertible_preferred_stock',
+              'treasury_preferred_stock_convertible',
+              'treasury_stock_convertible_preferred_stock',
+              'treasury_stock_preferred_stock_non_redeemable',
+              'treasury_non_redeemable_preferred_stock',
+              'treasury_preferred_stock_non_redeemable',
+              'treasury_stock_non_redeemable_preferred_stock',
+              'treasury_stock_preferred_stock_redeemable',
+              'treasury_preferred_stock_redeemable',
+              'treasury_redeemable_preferred_stock',
+              'treasury_stock_redeemable_preferred_stock',
+              'total_preferred_equity',
+              'preferred_equity',
+              'preferred_stock',
+              'total_preferred_stock',
+              'common_stock',
+              'additional_paid_in_capital',
+              'retained_earnings',
+              'treasury_stock',
+              'other_equity',
+              'total_common_equity',
+              'common_equity',
+              'total_equity',
+              'equity',
+              'shareholders_equity',
+              'total_shareholders_equity',
+              'total_liabilities_and_equity',
+              'liabilities_and_equity',
+              'common_shares_outstanding',
+              'adjustments_to_cash_flow_net_income',
+              'other_amortization',
+              'total_other_non_cash_items',
+              'net_decrease_in_loans_originated_and_sold',
+              'provision_for_credit_losses',
+              'loss_on_equity_investments',
+              'stock_based_compensation',
+              'tax_benefit_from_stock_options',
+              'net_cash_from_discontinued_operation',
+              'cash_from_discontinued_operation',
+              'other_operating_activities',
+              'change_in_trading_asset_securities',
+              'change_in_accounts_receivable',
+              'change_in_inventories',
+              'change_in_accounts_payable',
+              'change_in_unearned_revenue',
+              'change_in_income_taxes',
+              'change_in_deferred_taxes',
+              'change_in_other_net_operating_assets',
+              'change_in_net_operating_assets',
+              'cash_from_operations',
+              'cash_flow_from_operations',
+              'cash_from_operating_activities',
+              'capital_expenditure',
+              'capex',
+              'capital_expenditures',
+              'sale_of_property_plant_and_equipment',
+              'sale_of_ppe',
+              'cash_acquisitions',
+              'divestitures',
+              'sale_of_real_estate',
+              'sale_of_real_estate_properties',
+              'sale_of_real_properties',
+              'sale_of_intangible_assets',
+              'sale_of_intangible_asset',
+              'sale_of_intangibles',
+              'net_cash_from_investments',
+              'net_decrease_in_investment_loans_originated_and_sold',
+              'other_investing_activities',
+              'total_other_investing_activities',
+              'cash_from_investing',
+              'cash_from_investing_activities',
+              'cashflow_from_investing',
+              'cashflow_from_investing_activities',
+              'short_term_debt_issued',
+              'current_debt_issued',
+              'long_term_debt_issued',
+              'non_current_debt_issued',
+              'total_debt_issued',
+              'short_term_debt_repaid',
+              'current_debt_repaid',
+              'long_term_debt_repaid',
+              'non_current_debt_repaid',
+              'total_debt_repaid',
+              'issuance_of_common_stock',
+              'repurchase_of_common_stock',
+              'issuance_of_preferred_stock',
+              'repurchase_of_preferred_stock',
+              'common_dividends_paid',
+              'preferred_dividends_paid',
+              'total_dividends_paid',
+              'dividends_paid',
+              'special_dividends_paid',
+              'other_financing_activities',
+              'cash_from_financing',
+              'cash_from_financing_activities',
+              'cashflow_from_financing',
+              'cashflow_from_financing_activities',
+              'foreign_exchange_rate_adjustments',
+              'foreign_exchange_adjustments',
+              'fx_adjustments',
+              'miscellaneous_cash_flow_adjustments',
+              'misc_cash_flow_adj',
+              'net_change_in_cash',
+              'change_in_cash',
+              'depreciation',
+              'depreciation_of_rental_assets',
+              'sale_proceeds_from_rental_assets',
+              'basic_eps',
+              'basic_earning_per_share',
+              'basic_earning_per_share_including_extra_items',
+              'basic_eps_including_extra_items',
+              'basic_eps_excluding_extra_items',
+              'basic_earning_per_share_excluding_extra_items',
+              'basic_eps_from_accounting_change',
+              'basic_earning_per_share_from_accounting_change',
+              'basic_eps_from_extraordinary_items',
+              'basic_earning_per_share_from_extraordinary_items',
+              'basic_eps_from_accounting_change_and_extraordinary_items',
+              'basic_earning_per_share_from_accounting_change_and_extraordinary_items',
+              'weighted_average_basic_shares_outstanding',
+              'diluted_eps',
+              'diluted_earning_per_share',
+              'diluted_earning_per_share_including_extra_items',
+              'diluted_eps_including_extra_items',
+              'diluted_eps_excluding_extra_items',
+              'diluted_earning_per_share_excluding_extra_items',
+              'weighted_average_diluted_shares_outstanding',
+              'normalized_basic_eps',
+              'normalized_basic_earning_per_share',
+              'normalized_diluted_eps',
+              'normalized_diluted_earning_per_share',
+              'dividends_per_share',
+              'distributable_cash_per_share',
+              'diluted_eps_from_accounting_change_and_extraordinary_items',
+              'diluted_earning_per_share_from_accounting_change_and_extraordinary_items',
+              'diluted_eps_from_accounting_change',
+              'diluted_earning_per_share_from_accounting_change',
+              'diluted_eps_from_extraordinary_items',
+              'diluted_earning_per_share_from_extraordinary_items',
+              'diluted_eps_from_discontinued_operations',
+              'diluted_earning_per_share_from_discontinued_operations',
+              'funds_from_operations',
+              'ffo',
+              'ebitda',
+              'earnings_before_interest_taxes_depreciation_and_amortization',
+              'ebita',
+              'earnings_before_interest_taxes_and_amortization',
+              'ebit',
+              'earnings_before_interest_and_taxes',
+              'ebitdar',
+              'earnings_before_interest_taxes_depreciation_amortization_and_rental_expense',
+              'net_debt',
+              'effective_tax_rate',
+              'tax_rate',
+              'current_ratio',
+              'quick_ratio',
+              'total_debt_to_capital',
+              'net_working_capital',
+              'working_capital',
+              'change_in_net_working_capital',
+              'total_debt',
+              'total_debt_to_equity_ratio',
+              'debt_ratio',
+              'total_debt_ratio',
+              'total_debt_to_equity',
+              'total_debt_to_total_equity',
+              'last_close_tev_to_ebit',
+              'enterprise_value_to_ebit',
+              'ev_to_ebit',
+              'tev_to_ebit',
+              'last_close_tev_to_ebitda',
+              'enterprise_value_to_ebitda',
+              'ev_to_ebitda',
+              'tev_to_ebitda',
+              'ev_to_employees',
+              'enterprise_value_to_employees',
+              'ev_to_headcount',
+              'tev_to_employees',
+              'ev_to_total_revenue',
+              'enterprise_value_to_total_revenue',
+              'last_close_tev_to_total_revenue',
+              'tev_to_total_revenue',
+              'return_on_assets',
+              'roa',
+              'return_on_capital',
+              'return_on_equity',
+              'roe',
+              'return_on_common_equity',
+              'gross_profit_margin',
+              'sga_margin',
+              'selling_general_and_administrative_margin',
+              'ebitda_margin',
+              'ebita_margin',
+              'ebit_margin',
+              'earnings_from_continuing_operations_margin',
+              'income_from_continuing_operations_margin',
+              'net_income_margin',
+              'net_profit_margin',
+              'net_income_available_for_common_margin',
+              'normalized_net_income_margin',
+              'normalized_net_profit_margin',
+              'levered_free_cash_flow_margin',
+              'levered_fcf_margin',
+              'unlevered_free_cash_flow_margin',
+              'fcf_margin',
+              'free_cash_flow_margin',
+              'unlevered_fcf_margin',
+              'total_asset_turnover',
+              'fixed_asset_turnover',
+              'accounts_receivable_turnover',
+              'inventory_turnover',
+              'operating_cash_flow_to_current_liabilities',
+              'days_sales_outstanding',
+              'dso',
+              'days_inventory_outstanding',
+              'dio',
+              'days_payable_outstanding',
+              'dpo',
+              'cash_conversion_cycle',
+              'ccc',
+              'long_term_debt_to_equity',
+              'lt_debt_to_equity',
+              'non_current_portion_of_debt_to_equity',
+              'long_term_debt_to_total_capital',
+              'lt_debt_to_capital',
+              'non_current_portion_of_debt_to_capital',
+              'total_liabilities_to_total_assets',
+              'ebit_to_interest_expense',
+              'ebitda_to_interest_expense',
+              'ebitda_less_capex_to_interest_expense',
+              'total_debt_to_ebitda',
+              'net_debt_to_ebitda',
+              'total_debt_to_ebitda_less_capex',
+              'net_debt_to_ebitda_less_capex',
+            ]),
+            'type': 'string',
+          }),
+          'num_periods': dict({
+            'anyOf': list([
+              dict({
+                'description': 'The number of periods to retrieve data for (1-99)',
+                'maximum': 99,
+                'minimum': 1,
+                'type': 'integer',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'description': 'The number of periods to retrieve data for (1-99)',
+          }),
+          'num_periods_back': dict({
+            'anyOf': list([
+              dict({
+                'description': 'The end period of the data range expressed as number of periods back relative to the present period (0-99)',
+                'maximum': 99,
+                'minimum': 0,
+                'type': 'integer',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'description': 'The end period of the data range expressed as number of periods back relative to the present period (0-99)',
+          }),
+          'period_type': dict({
+            'anyOf': list([
+              dict({
+                'description': 'The period type',
+                'enum': list([
+                  'annual',
+                  'quarterly',
+                  'ltm',
+                  'ytd',
+                ]),
+                'title': 'PeriodType',
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'description': 'The period type (annual, quarterly, ltm, or ytd)',
+          }),
+          'start_quarter': dict({
+            'anyOf': list([
+              dict({
+                'enum': list([
+                  '1',
+                  '2',
+                  '3',
+                  '4',
+                ]),
+                'type': 'string',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'description': 'Starting quarter (1-4). Only used when period_type is quarterly.',
+          }),
+          'start_year': dict({
+            'anyOf': list([
+              dict({
+                'type': 'integer',
+              }),
+              dict({
+                'type': 'null',
+              }),
+            ]),
+            'default': None,
+            'description': 'The starting year for the data range. Use null for the most recent data.',
+          }),
+        }),
+        'required': list([
+          'identifiers',
+          'line_item',
+        ]),
+        'type': 'object',
+      }),
+    }),
+    'type': 'function',
+  })
+# ---
+# name: test_description_for_profile_snapshot[ciq+snl]
+  '''
+  Get the financial line item associated with a list of identifiers. Returns Capital IQ data.
+  
+  For banks, bank holding companies, savings institutions, and credit unions, prefer `get_snl_bankreg_financial_line_item_from_identifiers` (SNL bank regulatory data), unless the user asks for Capital IQ data or that tool has no matching data.
+  
+  - When possible, pass multiple identifiers in a single call rather than making multiple calls.
+  - To fetch the most recent value, leave all time parameters as null.
+  - Line item names are case-insensitive, use underscores, and support common aliases (e.g., 'revenue' and 'normal_revenue' return the same data).
+  - To filter by time, use either absolute time (start_year, end_year, start_quarter, end_quarter) OR relative time (num_periods, num_periods_back)—but not both.
+  - Set calendar_type based on how the query references the time period—use "fiscal" for fiscal year references and "calendar" for calendar year references.
+  - When calendar_type=None, it defaults to 'fiscal'.
+  - Exception: with multiple identifiers and absolute time, calendar_type=None defaults to 'calendar' for cross-company comparability; calendar_type='fiscal' returns fiscal data but should not be compared across companies since fiscal years have different end dates.
+  
+  Examples:
+  Query: "Get MSFT and AAPL revenue and gross profit quarterly"
+  Function: get_financial_line_item_from_identifiers(line_item="revenue", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+  Function: get_financial_line_item_from_identifiers(line_item="gross_profit", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+  
+  Query: "General Electric's ebt excluding unusual items for FY2023"
+  Function: get_financial_line_item_from_identifiers(line_item="ebt_excluding_unusual_items", identifiers=["General Electric"], period_type="annual", calendar_type="fiscal", start_year=2023, end_year=2023)
+  
+  Query: "What is the most recent three quarters except one ppe for Exxon and Hasbro?"
+  Function: get_financial_line_item_from_identifiers(line_item="ppe", period_type="quarterly", num_periods=2, num_periods_back=1, identifiers=["Exxon", "Hasbro"])
+  
+  Query: "What are the ytd operating income values for Hilton for the calendar year 2022?"
+  Function: get_financial_line_item_from_identifiers(line_item="operating_income", period_type="ytd", calendar_type="calendar", start_year=2022, end_year=2022, identifiers=["Hilton"])
+  
+  Query: "Compare AAPL and MSFT revenue for 2023"
+  Function: get_financial_line_item_from_identifiers(line_item="revenue", identifiers=["AAPL", "MSFT"], period_type="annual", calendar_type="calendar", start_year=2023, end_year=2023)
+  
+  Note: This tool automatically includes explanatory notes about data sources, fiscal period warnings, and terminology guidelines.
+  '''
+# ---
+# name: test_description_for_profile_snapshot[ciq+va+snl]
+  '''
+  Get the financial line item associated with a list of identifiers. Returns Capital IQ data.
+  
+  Prefer `get_visible_alpha_financial_line_item_from_identifiers` (Visible Alpha) for most companies, unless the user asks for Capital IQ data or Visible Alpha has no matching data.
+  
+  For banks, bank holding companies, savings institutions, and credit unions, prefer `get_snl_bankreg_financial_line_item_from_identifiers` (SNL bank regulatory data), unless the user asks for Capital IQ data or that tool has no matching data.
+  
+  - When possible, pass multiple identifiers in a single call rather than making multiple calls.
+  - To fetch the most recent value, leave all time parameters as null.
+  - Line item names are case-insensitive, use underscores, and support common aliases (e.g., 'revenue' and 'normal_revenue' return the same data).
+  - To filter by time, use either absolute time (start_year, end_year, start_quarter, end_quarter) OR relative time (num_periods, num_periods_back)—but not both.
+  - Set calendar_type based on how the query references the time period—use "fiscal" for fiscal year references and "calendar" for calendar year references.
+  - When calendar_type=None, it defaults to 'fiscal'.
+  - Exception: with multiple identifiers and absolute time, calendar_type=None defaults to 'calendar' for cross-company comparability; calendar_type='fiscal' returns fiscal data but should not be compared across companies since fiscal years have different end dates.
+  
+  Examples:
+  Query: "Get MSFT and AAPL revenue and gross profit quarterly"
+  Function: get_financial_line_item_from_identifiers(line_item="revenue", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+  Function: get_financial_line_item_from_identifiers(line_item="gross_profit", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+  
+  Query: "General Electric's ebt excluding unusual items for FY2023"
+  Function: get_financial_line_item_from_identifiers(line_item="ebt_excluding_unusual_items", identifiers=["General Electric"], period_type="annual", calendar_type="fiscal", start_year=2023, end_year=2023)
+  
+  Query: "What is the most recent three quarters except one ppe for Exxon and Hasbro?"
+  Function: get_financial_line_item_from_identifiers(line_item="ppe", period_type="quarterly", num_periods=2, num_periods_back=1, identifiers=["Exxon", "Hasbro"])
+  
+  Query: "What are the ytd operating income values for Hilton for the calendar year 2022?"
+  Function: get_financial_line_item_from_identifiers(line_item="operating_income", period_type="ytd", calendar_type="calendar", start_year=2022, end_year=2022, identifiers=["Hilton"])
+  
+  Query: "Compare AAPL and MSFT revenue for 2023"
+  Function: get_financial_line_item_from_identifiers(line_item="revenue", identifiers=["AAPL", "MSFT"], period_type="annual", calendar_type="calendar", start_year=2023, end_year=2023)
+  
+  Note: This tool automatically includes explanatory notes about data sources, fiscal period warnings, and terminology guidelines.
+  '''
+# ---
+# name: test_description_for_profile_snapshot[ciq+va]
+  '''
+  Get the financial line item associated with a list of identifiers. Returns Capital IQ data.
+  
+  Prefer `get_visible_alpha_financial_line_item_from_identifiers` (Visible Alpha) for most companies, unless the user asks for Capital IQ data or Visible Alpha has no matching data.
+  
+  - When possible, pass multiple identifiers in a single call rather than making multiple calls.
+  - To fetch the most recent value, leave all time parameters as null.
+  - Line item names are case-insensitive, use underscores, and support common aliases (e.g., 'revenue' and 'normal_revenue' return the same data).
+  - To filter by time, use either absolute time (start_year, end_year, start_quarter, end_quarter) OR relative time (num_periods, num_periods_back)—but not both.
+  - Set calendar_type based on how the query references the time period—use "fiscal" for fiscal year references and "calendar" for calendar year references.
+  - When calendar_type=None, it defaults to 'fiscal'.
+  - Exception: with multiple identifiers and absolute time, calendar_type=None defaults to 'calendar' for cross-company comparability; calendar_type='fiscal' returns fiscal data but should not be compared across companies since fiscal years have different end dates.
+  
+  Examples:
+  Query: "Get MSFT and AAPL revenue and gross profit quarterly"
+  Function: get_financial_line_item_from_identifiers(line_item="revenue", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+  Function: get_financial_line_item_from_identifiers(line_item="gross_profit", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+  
+  Query: "General Electric's ebt excluding unusual items for FY2023"
+  Function: get_financial_line_item_from_identifiers(line_item="ebt_excluding_unusual_items", identifiers=["General Electric"], period_type="annual", calendar_type="fiscal", start_year=2023, end_year=2023)
+  
+  Query: "What is the most recent three quarters except one ppe for Exxon and Hasbro?"
+  Function: get_financial_line_item_from_identifiers(line_item="ppe", period_type="quarterly", num_periods=2, num_periods_back=1, identifiers=["Exxon", "Hasbro"])
+  
+  Query: "What are the ytd operating income values for Hilton for the calendar year 2022?"
+  Function: get_financial_line_item_from_identifiers(line_item="operating_income", period_type="ytd", calendar_type="calendar", start_year=2022, end_year=2022, identifiers=["Hilton"])
+  
+  Query: "Compare AAPL and MSFT revenue for 2023"
+  Function: get_financial_line_item_from_identifiers(line_item="revenue", identifiers=["AAPL", "MSFT"], period_type="annual", calendar_type="calendar", start_year=2023, end_year=2023)
+  
+  Note: This tool automatically includes explanatory notes about data sources, fiscal period warnings, and terminology guidelines.
+  '''
+# ---
+# name: test_description_for_profile_snapshot[ciq]
+  '''
+  Get the financial line item associated with a list of identifiers. Returns Capital IQ data.
+  
+  - When possible, pass multiple identifiers in a single call rather than making multiple calls.
+  - To fetch the most recent value, leave all time parameters as null.
+  - Line item names are case-insensitive, use underscores, and support common aliases (e.g., 'revenue' and 'normal_revenue' return the same data).
+  - To filter by time, use either absolute time (start_year, end_year, start_quarter, end_quarter) OR relative time (num_periods, num_periods_back)—but not both.
+  - Set calendar_type based on how the query references the time period—use "fiscal" for fiscal year references and "calendar" for calendar year references.
+  - When calendar_type=None, it defaults to 'fiscal'.
+  - Exception: with multiple identifiers and absolute time, calendar_type=None defaults to 'calendar' for cross-company comparability; calendar_type='fiscal' returns fiscal data but should not be compared across companies since fiscal years have different end dates.
+  
+  Examples:
+  Query: "Get MSFT and AAPL revenue and gross profit quarterly"
+  Function: get_financial_line_item_from_identifiers(line_item="revenue", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+  Function: get_financial_line_item_from_identifiers(line_item="gross_profit", identifiers=["MSFT", "AAPL"], period_type="quarterly")
+  
+  Query: "General Electric's ebt excluding unusual items for FY2023"
+  Function: get_financial_line_item_from_identifiers(line_item="ebt_excluding_unusual_items", identifiers=["General Electric"], period_type="annual", calendar_type="fiscal", start_year=2023, end_year=2023)
+  
+  Query: "What is the most recent three quarters except one ppe for Exxon and Hasbro?"
+  Function: get_financial_line_item_from_identifiers(line_item="ppe", period_type="quarterly", num_periods=2, num_periods_back=1, identifiers=["Exxon", "Hasbro"])
+  
+  Query: "What are the ytd operating income values for Hilton for the calendar year 2022?"
+  Function: get_financial_line_item_from_identifiers(line_item="operating_income", period_type="ytd", calendar_type="calendar", start_year=2022, end_year=2022, identifiers=["Hilton"])
+  
+  Query: "Compare AAPL and MSFT revenue for 2023"
+  Function: get_financial_line_item_from_identifiers(line_item="revenue", identifiers=["AAPL", "MSFT"], period_type="annual", calendar_type="calendar", start_year=2023, end_year=2023)
+  
+  Note: This tool automatically includes explanatory notes about data sources, fiscal period warnings, and terminology guidelines.
+  '''
+# ---

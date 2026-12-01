@@ -2,9 +2,11 @@ import json
 from typing import Any
 
 import httpx2
+from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import ValidationError
 import pytest
 from respx import Route, Router
+from syrupy.assertion import SnapshotAssertion
 
 from kfinance.client.kfinance import Client
 from kfinance.client.models.date_and_period_models import PeriodType
@@ -22,6 +24,10 @@ from kfinance.domains.line_items.response_notes import (
     FISCAL_PERIOD_WARNING,
     FISCAL_YEAR_TERMINOLOGY_WARNING,
     SOURCE_LINK_NOTE,
+)
+from kfinance.domains.line_items.tests.line_item_profiles import (
+    profile_permissions,
+    profiles_granting,
 )
 
 
@@ -353,3 +359,21 @@ class TestGetSnlBankRegFinancialLineItemTool:
         assert "errors" not in resp
         assert resp["data_source"] == "SNL"
         assert "SPGI" in resp["results"]
+
+
+def test_default_tool_definition_snapshot(mock_client: Client, snapshot: SnapshotAssertion) -> None:
+    """The name, description, and argument schema served when no user permissions apply."""
+    tool = GetSnlBankRegFinancialLineItemFromIdentifiers(kfinance_client=mock_client)
+    assert convert_to_openai_tool(tool) == snapshot
+
+
+@pytest.mark.parametrize(
+    "profile", profiles_granting(GetSnlBankRegFinancialLineItemFromIdentifiers), ids="+".join
+)
+def test_description_for_profile_snapshot(
+    mock_client: Client, profile: tuple[str, ...], snapshot: SnapshotAssertion
+) -> None:
+    """The description served to a user entitled to these line-item data sources."""
+    tool = GetSnlBankRegFinancialLineItemFromIdentifiers(kfinance_client=mock_client)
+    tool.apply_user_permissions(profile_permissions(profile))
+    assert tool.description == snapshot

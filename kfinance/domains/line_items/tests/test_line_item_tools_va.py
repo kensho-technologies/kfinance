@@ -1,6 +1,9 @@
 import httpx2
+from langchain_core.utils.function_calling import convert_to_openai_tool
 import pytest
+from syrupy.assertion import SnapshotAssertion
 
+from kfinance.client.kfinance import Client
 from kfinance.conftest import SPGI_ID_TRIPLE
 from kfinance.domains.companies.company_models import COMPANY_ID_PREFIX
 from kfinance.domains.line_items.line_item_models import (
@@ -8,11 +11,16 @@ from kfinance.domains.line_items.line_item_models import (
     LineItemResp,
 )
 from kfinance.domains.line_items.line_item_tools_va import (
+    GetVisibleAlphaFinancialLineItemFromIdentifiers,
     fetch_visible_alpha_line_item_from_company_ids,
     get_visible_alpha_financial_line_item_from_identifiers,
 )
 from kfinance.domains.line_items.response_notes import (
     SOURCE_LINK_NOTE,
+)
+from kfinance.domains.line_items.tests.line_item_profiles import (
+    profile_permissions,
+    profiles_granting,
 )
 
 
@@ -321,3 +329,21 @@ class TestGetFinancialLineItemFromIdentifiersVa:
 
         assert "SPGI" in resp.metadata
         assert isinstance(resp.metadata["SPGI"], AlternativeLineItemMetadata)
+
+
+def test_default_tool_definition_snapshot(mock_client: Client, snapshot: SnapshotAssertion) -> None:
+    """The name, description, and argument schema served when no user permissions apply."""
+    tool = GetVisibleAlphaFinancialLineItemFromIdentifiers(kfinance_client=mock_client)
+    assert convert_to_openai_tool(tool) == snapshot
+
+
+@pytest.mark.parametrize(
+    "profile", profiles_granting(GetVisibleAlphaFinancialLineItemFromIdentifiers), ids="+".join
+)
+def test_description_for_profile_snapshot(
+    mock_client: Client, profile: tuple[str, ...], snapshot: SnapshotAssertion
+) -> None:
+    """The description served to a user entitled to these line-item data sources."""
+    tool = GetVisibleAlphaFinancialLineItemFromIdentifiers(kfinance_client=mock_client)
+    tool.apply_user_permissions(profile_permissions(profile))
+    assert tool.description == snapshot

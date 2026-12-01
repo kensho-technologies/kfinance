@@ -1,0 +1,283 @@
+# serializer version: 1
+# name: test_tool_definition_snapshot[business+company]
+  dict({
+    'function': dict({
+      'description': '''
+        Get the companies that have a specified relationship with each of the provided identifiers.
+        
+        - When possible, pass multiple identifiers in a single call rather than making multiple calls.
+        - Results include both "current" (active) and "previous" (historical) relationships.
+        - Some relationship types may additionally include "cancelled" and "pending" relationships.
+        
+        Examples:
+        
+        Query: "Who are the current and previous suppliers of Intel?"
+        Function: get_relationship_from_identifiers(identifiers=["Intel"], relationship_type="supplier")
+        
+        Query: "What are the borrowers of SPGI and JPM?"
+        Function: get_relationship_from_identifiers(identifiers=["SPGI", "JPM"], relationship_type="borrower")
+        
+        Query: "Who are Dell's customers?"
+        Function: get_relationship_from_identifiers(identifiers=["Dell"], relationship_type="customer")
+        
+        Query: "Which funds does BlackRock sponsor?"
+        Function: get_relationship_from_identifiers(identifiers=["BlackRock"], relationship_type="sponsored_fund")
+      ''',
+      'name': 'get_relationship_from_identifiers',
+      'parameters': dict({
+        'properties': dict({
+          'identifiers': dict({
+            'description': 'The identifiers, which can be a list of ticker symbols, ISINs, CUSIPs, company names, or company_ids',
+            'items': dict({
+              'type': 'string',
+            }),
+            'minItems': 1,
+            'type': 'array',
+          }),
+          'relationship_type': dict({
+            'description': 'The type of relationship',
+            'enum': list([
+              'supplier',
+              'customer',
+              'distributor',
+              'franchisor',
+              'franchisee',
+              'landlord',
+              'tenant',
+              'licensor',
+              'licensee',
+              'creditor',
+              'borrower',
+              'lessor',
+              'lessee',
+              'strategic_alliance',
+              'investor_relations_firm',
+              'investor_relations_client',
+              'transfer_agent',
+              'transfer_agent_client',
+              'vendor',
+              'client_services',
+              'fund_distributor',
+              'distributed_fund',
+              'fund_family',
+              'fund_family_member',
+              'fund_investment_advisor',
+              'advised_fund',
+              'fund_sponsor',
+              'sponsored_fund',
+            ]),
+            'type': 'string',
+          }),
+        }),
+        'required': list([
+          'identifiers',
+          'relationship_type',
+        ]),
+        'type': 'object',
+      }),
+    }),
+    'type': 'function',
+  })
+# ---
+# name: test_tool_definition_snapshot[business]
+  dict({
+    'function': dict({
+      'description': '''
+        Get the companies that have a specified relationship with each of the provided identifiers.
+        
+        - When possible, pass multiple identifiers in a single call rather than making multiple calls.
+        - Results include both "current" (active) and "previous" (historical) relationships.
+        - Some relationship types may additionally include "cancelled" and "pending" relationships.
+        
+        Examples:
+        
+        Query: "Who are the current and previous suppliers of Intel?"
+        Function: get_relationship_from_identifiers(identifiers=["Intel"], relationship_type="supplier")
+        
+        Query: "What are the borrowers of SPGI and JPM?"
+        Function: get_relationship_from_identifiers(identifiers=["SPGI", "JPM"], relationship_type="borrower")
+        
+        Query: "Who are Dell's customers?"
+        Function: get_relationship_from_identifiers(identifiers=["Dell"], relationship_type="customer")
+      ''',
+      'name': 'get_relationship_from_identifiers',
+      'parameters': dict({
+        'properties': dict({
+          'identifiers': dict({
+            'description': 'The identifiers, which can be a list of ticker symbols, ISINs, CUSIPs, company names, or company_ids',
+            'items': dict({
+              'type': 'string',
+            }),
+            'minItems': 1,
+            'type': 'array',
+          }),
+          'relationship_type': dict({
+            'description': 'The type of relationship',
+            'enum': list([
+              'supplier',
+              'customer',
+              'distributor',
+              'franchisor',
+              'franchisee',
+              'landlord',
+              'tenant',
+              'licensor',
+              'licensee',
+              'creditor',
+              'borrower',
+              'lessor',
+              'lessee',
+              'strategic_alliance',
+              'investor_relations_firm',
+              'investor_relations_client',
+              'transfer_agent',
+              'transfer_agent_client',
+              'vendor',
+              'client_services',
+            ]),
+            'type': 'string',
+          }),
+        }),
+        'required': list([
+          'identifiers',
+          'relationship_type',
+        ]),
+        'type': 'object',
+      }),
+    }),
+    'type': 'function',
+  })
+# ---
+# name: test_tool_definition_snapshot[company]
+  dict({
+    'function': dict({
+      'description': '''
+        Get the companies that have a specified relationship with each of the provided identifiers.
+        
+        - When possible, pass multiple identifiers in a single call rather than making multiple calls.
+        - Results include both "current" (active) and "previous" (historical) relationships.
+        - Some relationship types may additionally include "cancelled" and "pending" relationships.
+        
+        Examples:
+        
+        Query: "Which funds does BlackRock sponsor?"
+        Function: get_relationship_from_identifiers(identifiers=["BlackRock"], relationship_type="sponsored_fund")
+      ''',
+      'name': 'get_relationship_from_identifiers',
+      'parameters': dict({
+        'properties': dict({
+          'identifiers': dict({
+            'description': 'The identifiers, which can be a list of ticker symbols, ISINs, CUSIPs, company names, or company_ids',
+            'items': dict({
+              'type': 'string',
+            }),
+            'minItems': 1,
+            'type': 'array',
+          }),
+          'relationship_type': dict({
+            'description': 'The type of relationship',
+            'enum': list([
+              'creditor',
+              'borrower',
+              'fund_distributor',
+              'distributed_fund',
+              'fund_family',
+              'fund_family_member',
+              'fund_investment_advisor',
+              'advised_fund',
+              'fund_sponsor',
+              'sponsored_fund',
+            ]),
+            'type': 'string',
+          }),
+        }),
+        'required': list([
+          'identifiers',
+          'relationship_type',
+        ]),
+        'type': 'object',
+      }),
+    }),
+    'type': 'function',
+  })
+# ---
+# name: test_tool_definition_snapshot[default]
+  dict({
+    'function': dict({
+      'description': '''
+        Get the companies that have a specified relationship with each of the provided identifiers.
+        
+        - When possible, pass multiple identifiers in a single call rather than making multiple calls.
+        - Results include both "current" (active) and "previous" (historical) relationships.
+        - Some relationship types may additionally include "cancelled" and "pending" relationships.
+        
+        Examples:
+        
+        Query: "Who are the current and previous suppliers of Intel?"
+        Function: get_relationship_from_identifiers(identifiers=["Intel"], relationship_type="supplier")
+        
+        Query: "What are the borrowers of SPGI and JPM?"
+        Function: get_relationship_from_identifiers(identifiers=["SPGI", "JPM"], relationship_type="borrower")
+        
+        Query: "Who are Dell's customers?"
+        Function: get_relationship_from_identifiers(identifiers=["Dell"], relationship_type="customer")
+        
+        Query: "Which funds does BlackRock sponsor?"
+        Function: get_relationship_from_identifiers(identifiers=["BlackRock"], relationship_type="sponsored_fund")
+      ''',
+      'name': 'get_relationship_from_identifiers',
+      'parameters': dict({
+        'properties': dict({
+          'identifiers': dict({
+            'description': 'The identifiers, which can be a list of ticker symbols, ISINs, CUSIPs, company names, or company_ids',
+            'items': dict({
+              'type': 'string',
+            }),
+            'minItems': 1,
+            'type': 'array',
+          }),
+          'relationship_type': dict({
+            'description': 'The type of relationship',
+            'enum': list([
+              'supplier',
+              'customer',
+              'distributor',
+              'franchisor',
+              'franchisee',
+              'landlord',
+              'tenant',
+              'licensor',
+              'licensee',
+              'creditor',
+              'borrower',
+              'lessor',
+              'lessee',
+              'strategic_alliance',
+              'investor_relations_firm',
+              'investor_relations_client',
+              'transfer_agent',
+              'transfer_agent_client',
+              'vendor',
+              'client_services',
+              'fund_distributor',
+              'distributed_fund',
+              'fund_family',
+              'fund_family_member',
+              'fund_investment_advisor',
+              'advised_fund',
+              'fund_sponsor',
+              'sponsored_fund',
+            ]),
+            'type': 'string',
+          }),
+        }),
+        'required': list([
+          'identifiers',
+          'relationship_type',
+        ]),
+        'type': 'object',
+      }),
+    }),
+    'type': 'function',
+  })
+# ---
