@@ -1,5 +1,8 @@
 # Changelog
 
+## v13.2.1
+ - Cleaned up the list of permissions, including PremiumFinancialsPermission.
+
 ## v13.2.0
 - Add `CompanyScreenerPermission` for company screener beta users.
 
