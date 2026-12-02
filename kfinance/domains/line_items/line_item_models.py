@@ -2227,7 +2227,7 @@ LINE_ITEMS: list[LineItemType] = [
     },
 ]
 LINE_ITEM_NAMES_AND_ALIASES: list[str] = list(
-    chain(*[[line_item["name"]] + list(line_item["aliases"]) for line_item in LINE_ITEMS])
+    chain(*[[line_item["name"]] + sorted(line_item["aliases"]) for line_item in LINE_ITEMS])
 )
 
 
