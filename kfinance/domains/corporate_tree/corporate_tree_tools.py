@@ -9,6 +9,9 @@ from kfinance.async_batch_execution import AsyncTask, batch_execute_async_tasks
 from kfinance.client.id_resolution import unified_fetch_id_triples
 from kfinance.client.permission_models import Permission
 from kfinance.domains.corporate_tree.corporate_tree_models import (
+    COMPANY_TYPES_BY_CATEGORY,
+    CompanyType,
+    CompanyTypeCategory,
     CorporateTreeNode,
     CorporateTreeResponse,
     CorporateTreeSearchResult,
@@ -121,6 +124,10 @@ class SearchCorporateTreeFromIdentifiersArgs(ToolArgsWithIdentifiers):
         default=None,
         description="When the question names a kind of entity (subsidiaries, merged businesses, investment arms, government entities), pass the matching type, also for prior relationships. Omit it when every entity is wanted.",
     )
+    company_type: list[CompanyTypeCategory] | None = Field(
+        default=None,
+        description="Only return companies of these types: 'public_companies', 'private_companies', 'investment_firms' (asset managers, PE/VC firms, investment arms), 'funds' (funds and fund families), 'other' (e.g. government, educational and charitable institutions). Omit for every type.",
+    )
     country_iso_code: list[str] | None = Field(
         default=None,
         description="ISO 3166-1 alpha-3 codes only, e.g. ['USA', 'DEU']. Convert names and two-letter codes first (Germany, DE -> DEU).",
@@ -145,7 +152,7 @@ class SearchCorporateTreeFromIdentifiersArgs(ToolArgsWithIdentifiers):
         """Reject invalid codes."""
         return _validated_alpha_3(v)
 
-    @field_validator("relationship_type", "relationship_status")
+    @field_validator("relationship_type", "company_type", "relationship_status")
     @classmethod
     def empty_list_means_omitted(cls, v: list | None) -> list | None:
         """Treat an empty filter list as if the filter had not been passed."""
@@ -181,6 +188,9 @@ class SearchCorporateTreeFromIdentifiers(KfinanceTool):
         Query: "Which subsidiaries has Pfizer divested?"
         Function: search_corporate_tree_from_identifiers(identifiers=["PFE"], relationship_type=["subsidiary_or_operating_unit"], relationship_status=["prior"])
 
+        Query: "Which investment firms does KKR control?"
+        Function: search_corporate_tree_from_identifiers(identifiers=["KKR & Co. Inc."], company_type=["investment_firms"])
+
         Query: "Which businesses has Oracle absorbed directly?"
         Function: search_corporate_tree_from_identifiers(identifiers=["ORCL"], relationship_type=["merged_entity"], max_depth=1)
 
@@ -203,6 +213,7 @@ class SearchCorporateTreeFromIdentifiers(KfinanceTool):
         self,
         identifiers: list[str],
         relationship_type: list[TreeRelationshipType] | None = None,
+        company_type: list[CompanyTypeCategory] | None = None,
         country_iso_code: list[str] | None = None,
         max_depth: int | None = None,
         relationship_status: list[TreeRelationshipStatus] | None = None,
@@ -212,6 +223,7 @@ class SearchCorporateTreeFromIdentifiers(KfinanceTool):
         return await search_corporate_tree_from_identifiers(
             identifiers=identifiers,
             relationship_type=relationship_type,
+            company_type=company_type,
             country_iso_code=country_iso_code,
             max_depth=max_depth,
             relationship_status=relationship_status,
@@ -224,6 +236,7 @@ async def search_corporate_tree_from_identifiers(
     identifiers: list[str],
     httpx_client: httpx2.AsyncClient,
     relationship_type: list[TreeRelationshipType] | None = None,
+    company_type: list[CompanyTypeCategory] | None = None,
     country_iso_code: list[str] | None = None,
     max_depth: int | None = None,
     relationship_status: list[TreeRelationshipStatus] | None = None,
@@ -245,6 +258,7 @@ async def search_corporate_tree_from_identifiers(
                 company_id=id_triple.company_id,
                 httpx_client=httpx_client,
                 relationship_type=relationship_type,
+                company_type=company_type,
                 country_iso_code=country_iso_code,
                 max_depth=max_depth,
                 relationship_status=relationship_status,
@@ -331,6 +345,7 @@ def _node_matches(
     relationship_statuses: list[TreeRelationshipStatus],
     relationship_status_to_queried_company: TreeRelationshipStatus,
     relationship_types: list[TreeRelationshipType] | None,
+    company_types: set[CompanyType] | None,
     country_iso_codes: list[str] | None,
 ) -> bool:
     """Whether a node satisfies every supplied filter. Country matching is case-insensitive."""
@@ -340,6 +355,9 @@ def _node_matches(
         return False
 
     if relationship_types is not None and node.relationship_type not in relationship_types:
+        return False
+
+    if company_types is not None and node.company.company_type not in company_types:
         return False
 
     if country_iso_codes is not None:
@@ -356,6 +374,7 @@ async def fetch_and_search_corporate_tree(
     company_id: int,
     httpx_client: httpx2.AsyncClient,
     relationship_type: list[TreeRelationshipType] | None = None,
+    company_type: list[CompanyTypeCategory] | None = None,
     country_iso_code: list[str] | None = None,
     max_depth: int | None = None,
     relationship_status: list[TreeRelationshipStatus] | None = None,
@@ -366,6 +385,11 @@ async def fetch_and_search_corporate_tree(
     # Applied here as well as on the args model, so direct callers behave the same way.
     country_iso_code = _validated_alpha_3(country_iso_code)
     relationship_type = relationship_type or None
+    company_types = (
+        {t for category in company_type for t in COMPANY_TYPES_BY_CATEGORY[category]}
+        if company_type
+        else None
+    )
     response = await fetch_corporate_tree(
         company_id=company_id,
         httpx_client=httpx_client,
@@ -387,6 +411,7 @@ async def fetch_and_search_corporate_tree(
                 node, current_chain
             ),
             relationship_types=relationship_type,
+            company_types=company_types,
             country_iso_codes=country_iso_code,
         )
     ]

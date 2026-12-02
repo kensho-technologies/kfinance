@@ -46,6 +46,45 @@ class CompanyType(StrEnum):
     corporate_yield_curve_tenor_profile = "corporate_yield_curve_tenor_profile"
 
 
+# The docstring below ends up in tool schemas, so it stays short; the search tool's company_type
+# field description says what each category holds, and COMPANY_TYPES_BY_CATEGORY defines it.
+class CompanyTypeCategory(StrEnum):
+    """A group of one or more company types."""
+
+    public_companies = "public_companies"
+    private_companies = "private_companies"
+    investment_firms = "investment_firms"
+    funds = "funds"
+    other = "other"
+
+
+_GROUPED_COMPANY_TYPES: dict[CompanyTypeCategory, list[CompanyType]] = {
+    CompanyTypeCategory.public_companies: [CompanyType.public_company],
+    CompanyTypeCategory.private_companies: [CompanyType.private_company],
+    CompanyTypeCategory.investment_firms: [
+        CompanyType.public_investment_firm,
+        CompanyType.private_investment_firm,
+        CompanyType.corporate_investment_arm,
+        CompanyType.financial_service_investment_arm,
+    ],
+    CompanyTypeCategory.funds: [
+        CompanyType.public_fund,
+        CompanyType.private_fund,
+        CompanyType.fund_family,
+    ],
+}
+
+# The company types of each category. `other` is every type that isn't in another category.
+COMPANY_TYPES_BY_CATEGORY: dict[CompanyTypeCategory, list[CompanyType]] = {
+    **_GROUPED_COMPANY_TYPES,
+    CompanyTypeCategory.other: [
+        company_type
+        for company_type in CompanyType
+        if not any(company_type in types for types in _GROUPED_COMPANY_TYPES.values())
+    ],
+}
+
+
 class TreeRelationshipType(StrEnum):
     """The type of parent-child relationship. Every relationship is a controlling one.
 

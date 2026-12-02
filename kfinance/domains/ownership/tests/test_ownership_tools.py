@@ -7,6 +7,7 @@ import pytest
 from respx import Router
 
 from kfinance.client.kfinance import Client
+from kfinance.client.permission_models import Permission
 from kfinance.conftest import (
     FAKE_COMPANY_1_ID_TRIPLE,
     NON_EXISTENT_ERROR,
@@ -34,7 +35,9 @@ from kfinance.domains.ownership.ownership_models import (
 )
 from kfinance.domains.ownership.ownership_tools import (
     FIRST_APPEARANCE_NOTE,
+    LARGE_ASSET_MANAGER_NOTE,
     OWNERSHIP_PCT_OUT_OF_RANGE_NOTE,
+    GetHoldingsFromIdentifiers,
     GetHoldingsFromIdentifiersArgs,
     GetInsiderActivityFromIdentifiersArgs,
     GetOwnersFromIdentifiers,
@@ -42,7 +45,10 @@ from kfinance.domains.ownership.ownership_tools import (
     get_holdings_from_identifiers,
     get_insider_activity_from_identifiers,
     get_owners_from_identifiers,
+    holdings_description,
+    owners_description,
 )
+from kfinance.integrations.tool_calling.tool_calling_models import KfinanceTool
 
 
 BASE_URL = "https://kfinance.kensho.com/api/v1"
@@ -378,6 +384,75 @@ class TestSumByOwnerTypeCategory:
 
     def test_empty(self) -> None:
         assert sum_by_owner_type_category([]) == []
+
+
+class TestLargeAssetManagerGuidance:
+    """The owners and holdings descriptions point to the corporate tree tools only when the user
+    can call them."""
+
+    @staticmethod
+    def tool_description(
+        mock_client: Client, permissions: set[Permission], tool_cls: type[KfinanceTool]
+    ) -> str:
+        """Build langchain tools for `permissions` and return the description of `tool_cls`."""
+        mock_client.kfinance_api_client._user_permissions = permissions  # noqa: SLF001
+        return next(
+            tool.description for tool in mock_client.langchain_tools if isinstance(tool, tool_cls)
+        )
+
+    @pytest.mark.parametrize(
+        "tool_cls, vanguard_query",
+        [
+            (GetOwnersFromIdentifiers, "How much Apple stock does Vanguard own?"),
+            (GetHoldingsFromIdentifiers, "How many Microsoft shares does Vanguard hold?"),
+        ],
+    )
+    def test_guidance_with_company_relationships_permission(
+        self, mock_client: Client, tool_cls: type[KfinanceTool], vanguard_query: str
+    ) -> None:
+        description = self.tool_description(
+            mock_client,
+            {Permission.OwnershipPermission, Permission.CompanyRelationshipsPermission},
+            tool_cls,
+        )
+
+        assert LARGE_ASSET_MANAGER_NOTE in description
+        assert vanguard_query in description
+        assert 'company_type=["investment_firms"]' in description
+
+    @pytest.mark.parametrize("tool_cls", [GetOwnersFromIdentifiers, GetHoldingsFromIdentifiers])
+    def test_no_guidance_without_company_relationships_permission(
+        self, mock_client: Client, tool_cls: type[KfinanceTool]
+    ) -> None:
+        description = self.tool_description(mock_client, {Permission.OwnershipPermission}, tool_cls)
+
+        assert description == tool_cls.model_fields["description"].default
+        assert "corporate_tree" not in description
+        assert "ultimate_parent" not in description
+
+    def test_owners_vanguard_example_replaces_the_single_owner_example(
+        self, mock_client: Client
+    ) -> None:
+        """WHEN the guidance is shown THEN the single-entity BlackRock example, which would
+        contradict it, is dropped."""
+        with_guidance = self.tool_description(
+            mock_client,
+            {Permission.OwnershipPermission, Permission.CompanyRelationshipsPermission},
+            GetOwnersFromIdentifiers,
+        )
+        without_guidance = owners_description(with_corporate_tree=False)
+
+        assert "How much NVIDIA does BlackRock own?" in without_guidance
+        assert "How much NVIDIA does BlackRock own?" not in with_guidance
+        assert "How much Apple stock does Vanguard own?" in with_guidance
+
+    def test_holdings_keeps_its_examples_and_adds_vanguard(self) -> None:
+        with_guidance = holdings_description(with_corporate_tree=True)
+        without_guidance = holdings_description(with_corporate_tree=False)
+
+        assert "How many Microsoft shares does Vanguard hold?" in with_guidance
+        assert "How many Microsoft shares does Vanguard hold?" not in without_guidance
+        assert "Berkshire Hathaway" in with_guidance
 
 
 class TestGetOwnersArgs:

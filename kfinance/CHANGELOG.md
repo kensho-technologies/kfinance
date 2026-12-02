@@ -2,6 +2,8 @@
 
 ## v13.4.0
 - Add ownership tools: `get_owners_from_identifiers`, `get_holdings_from_identifiers`, and `get_insider_activity_from_identifiers`.
+- Add a `company_type` filter to `search_corporate_tree_from_identifiers`, grouping company types into `public_companies`, `private_companies`, `investment_firms`, `funds` and `other` (the same groups as `held_company_type` in `get_holdings_from_identifiers`).
+- For users with `CompanyRelationshipsPermission`, the `get_owners_from_identifiers` and `get_holdings_from_identifiers` descriptions explain how to cover a large asset manager that holds positions through several legal entities: find them with the corporate tree tools, then filter by their company_ids.
 
 ## v13.3.0
 - Add `GetSnlBankRegFinancialLineItemFromIdentifiers` (`get_snl_bankreg_financial_line_item_from_identifiers`), a tool gated on the new `SnlBankRegPermission` and not yet registered in `ALL_TOOLS`, that fetches bank regulatory line items (Call Reports, Y-9C, Y-9LP/SP, NCUA 5300/5310) from S&P SNL using semantic search.

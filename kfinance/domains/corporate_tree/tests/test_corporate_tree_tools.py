@@ -7,7 +7,9 @@ from respx import Router
 
 from kfinance.conftest import SPGI_COMPANY_ID, SPGI_ID_TRIPLE, optional_route
 from kfinance.domains.corporate_tree.corporate_tree_models import (
+    COMPANY_TYPES_BY_CATEGORY,
     CompanyType,
+    CompanyTypeCategory,
     TreeRelationshipStatus,
     TreeRelationshipType,
 )
@@ -182,6 +184,42 @@ SAMPLE_TREE_RESPONSE_NO_COUNTRY = {
         }
     ],
     "summary": {"max_depth": 1, "total_companies": 2, "total_edges": 1},
+}
+
+# A tree with one company of each kind of type, for company_type filtering.
+VANGUARD_ADVISERS = 1002
+VANGUARD_FUND = 1003
+VANGUARD_FUND_FAMILY = 1004
+VANGUARD_FOUNDATION = 1005
+VANGUARD_UNTYPED = 1006
+
+
+def _child(company_id: int, company_type: str | None, country: dict[str, str]) -> dict:
+    """Return a current level-1 subsidiary of the root."""
+    return {
+        "company": {
+            "company_id": company_id,
+            "company_name": f"Vanguard entity {company_id}",
+            "company_type": company_type,
+            **country,
+        },
+        "level": 1,
+        "parent_company_id": SPGI_COMPANY_ID,
+        "relationship_status": "current",
+        "relationship_type": "subsidiary_or_operating_unit",
+    }
+
+
+SAMPLE_COMPANY_TYPE_TREE_RESPONSE = {
+    "root": SPGI_ROOT,
+    "nodes": [
+        _child(VANGUARD_ADVISERS, "private_investment_firm", _GBR),
+        _child(VANGUARD_FUND, "public_fund", _USA),
+        _child(VANGUARD_FUND_FAMILY, "fund_family", _USA),
+        _child(VANGUARD_FOUNDATION, "foundation_charitable_institution", _USA),
+        _child(VANGUARD_UNTYPED, None, _USA),
+    ],
+    "summary": {"max_depth": 1, "total_companies": 6, "total_edges": 5},
 }
 
 # A tree holding both current and prior relationships, so status filtering has something to
@@ -457,6 +495,13 @@ class TestFetchUltimateParentPaths:
         assert resp.paths[1][1].parent_company_id == NJ_DATA_CENTER
 
 
+class TestCompanyTypeCategories:
+    def test_every_company_type_is_in_exactly_one_category(self) -> None:
+        mapped = [t for types in COMPANY_TYPES_BY_CATEGORY.values() for t in types]
+        assert sorted(mapped) == sorted(CompanyType)
+        assert set(COMPANY_TYPES_BY_CATEGORY) == set(CompanyTypeCategory)
+
+
 class TestSearchCorporateTreeArgs:
     def test_relationship_status_defaults_to_none(self) -> None:
         args = SearchCorporateTreeFromIdentifiersArgs(identifiers=["SPGI"])
@@ -496,7 +541,26 @@ class TestSearchCorporateTreeArgs:
         args = SearchCorporateTreeFromIdentifiersArgs(identifiers=["SPGI"], country_iso_code=[""])
         assert args.country_iso_code is None
 
-    @pytest.mark.parametrize("filter_name", ["relationship_type", "relationship_status"])
+    def test_company_type_accepts_categories(self) -> None:
+        args = SearchCorporateTreeFromIdentifiersArgs(
+            identifiers=["SPGI"], company_type=["investment_firms", "funds"]
+        )
+        assert args.company_type == [
+            CompanyTypeCategory.investment_firms,
+            CompanyTypeCategory.funds,
+        ]
+
+    @pytest.mark.parametrize("company_type", ["private_investment_firm", "asset_manager", "all"])
+    def test_company_type_rejects_anything_but_a_category(self, company_type: str) -> None:
+        """WHEN a raw company type or unknown value is passed THEN it is rejected."""
+        with pytest.raises(ValidationError):
+            SearchCorporateTreeFromIdentifiersArgs(
+                identifiers=["SPGI"], company_type=[company_type]
+            )
+
+    @pytest.mark.parametrize(
+        "filter_name", ["relationship_type", "company_type", "relationship_status"]
+    )
     def test_an_empty_filter_list_is_treated_as_omitted(self, filter_name: str) -> None:
         args = SearchCorporateTreeFromIdentifiersArgs(identifiers=["SPGI"], **{filter_name: []})
         assert getattr(args, filter_name) is None
@@ -780,6 +844,59 @@ class TestSearchCorporateTree:
         assert result.summary.total_matches == 2
         assert result.summary.distinct_companies == 1
         assert {match.company_id for match in result.matches} == {IHS_MARKIT}
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "company_type, expected",
+        [
+            ([CompanyTypeCategory.investment_firms], {VANGUARD_ADVISERS}),
+            ([CompanyTypeCategory.funds], {VANGUARD_FUND, VANGUARD_FUND_FAMILY}),
+            ([CompanyTypeCategory.other], {VANGUARD_FOUNDATION}),
+            (
+                [CompanyTypeCategory.investment_firms, CompanyTypeCategory.funds],
+                {VANGUARD_ADVISERS, VANGUARD_FUND, VANGUARD_FUND_FAMILY},
+            ),
+            ([CompanyTypeCategory.public_companies], set()),
+        ],
+    )
+    async def test_search_by_company_type(
+        self,
+        httpx_client: httpx2.AsyncClient,
+        httpx2_mock: Router,
+        company_type: list[CompanyTypeCategory],
+        expected: set[int],
+    ) -> None:
+        """WHEN company_type categories are given THEN companies of ANY of their types match,
+        and companies with no company_type never match."""
+        httpx2_mock.get(f"{CORPORATE_TREE_URL}?include_prior=false").respond(
+            json=SAMPLE_COMPANY_TYPE_TREE_RESPONSE
+        )
+
+        result = await fetch_and_search_corporate_tree(
+            company_id=SPGI_COMPANY_ID, httpx_client=httpx_client, company_type=company_type
+        )
+
+        assert {match.company_id for match in result.matches} == expected
+        assert VANGUARD_UNTYPED not in {match.company_id for match in result.matches}
+
+    @pytest.mark.asyncio
+    async def test_search_by_company_type_combines_with_other_filters(
+        self, httpx_client: httpx2.AsyncClient, httpx2_mock: Router
+    ) -> None:
+        """WHEN company_type and country are both given THEN a match must satisfy both."""
+        httpx2_mock.get(f"{CORPORATE_TREE_URL}?include_prior=false").respond(
+            json=SAMPLE_COMPANY_TYPE_TREE_RESPONSE
+        )
+
+        result = await search_corporate_tree_from_identifiers(
+            identifiers=["SPGI"],
+            httpx_client=httpx_client,
+            company_type=[CompanyTypeCategory.investment_firms, CompanyTypeCategory.funds],
+            country_iso_code=["USA"],
+        )
+
+        matches = result.identifier_results["SPGI"].matches
+        assert {match.company_id for match in matches} == {VANGUARD_FUND, VANGUARD_FUND_FAMILY}
 
     @pytest.mark.asyncio
     async def test_search_with_contradictory_filters_returns_nothing(

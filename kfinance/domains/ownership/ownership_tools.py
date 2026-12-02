@@ -75,6 +75,16 @@ PERSON_IDS_DESCRIPTION = (
     "earlier response."
 )
 
+# Only added to the owners and holdings tool descriptions for users who can call the corporate tree
+# tools (CompanyRelationshipsPermission).
+LARGE_ASSET_MANAGER_NOTE = (
+    "- Large asset managers such as Vanguard, BlackRock or State Street can hold positions "
+    "through several legal entities. To cover all of a manager's positions, first get its ultimate "
+    "parent with get_ultimate_parent_paths_from_identifiers. Then find its investment entities "
+    "with search_corporate_tree_from_identifiers on that parent, using "
+    "company_type=['investment_firms']. Then pass the company_ids of the parent and those entities."
+)
+
 FIRST_APPEARANCE_NOTE = (
     "When an owner has no prior period to compare against, percent_shares_changed is null and "
     "shares_changed equals shares_held. This means the owner newly appears in the data, not that "
@@ -288,34 +298,72 @@ class GetOwnersFromIdentifiersResp(ToolRespWithIdInfoAndErrors[CompanyOwners]):
     notes: list[str] | None = None
 
 
+_OWNERS_BASE_DESCRIPTION = dedent("""
+    Get the owners (shareholders) of a list of companies from public ownership filings, with each owner's position and period_change, the change from the prior reporting period. Only the latest reporting period is available, and its end_date can be in the future.
+
+    - When possible, pass multiple identifiers in a single call. Pass a ticker as given, or the company's full name with its legal suffix (e.g. "Apple Inc.").
+    - The identifiers are the owned companies. For what a company or fund owns, use get_holdings_from_identifiers.
+    - Funds are excluded by default, since their shares are usually counted in their sponsor's or advisor's position. Don't add fund rows to other owners' totals.
+    - A null percent_shares_changed means the owner newly appears in the data.
+    - Use include_summary if a user wants high-level, aggregate ownership details for a given company
+""").strip()
+
+_OWNERS_FIRST_EXAMPLE = dedent("""
+    Examples:
+    Query: "Which institutions sold the most AAPL recently?"
+    Function: get_owners_from_identifiers(identifiers=["AAPL"], owner_type="institutions", position_changes=["sold"], sort_by="absolute_shares_changed", limit=10)
+""").strip()
+
+# Filters by a single owner entity. Replaced by _OWNERS_LARGE_ASSET_MANAGER_EXAMPLE when the
+# corporate tree tools are available, since a large asset manager can file under several entities.
+_OWNERS_SINGLE_OWNER_EXAMPLE = dedent("""
+    Query: "How much NVIDIA does BlackRock own?"
+    Function: get_owners_from_identifiers(identifiers=["NVDA"], owner_company_identifiers=["BlackRock, Inc."])
+""").strip()
+
+_OWNERS_LARGE_ASSET_MANAGER_EXAMPLE = dedent("""
+    Query: "How much Apple stock does Vanguard own?"
+    Function 1: get_ultimate_parent_paths_from_identifiers(identifiers=["The Vanguard Group, Inc."])
+    # Extract the <company_id> of the ultimate parent.
+    Function 2: search_corporate_tree_from_identifiers(identifiers=[<company_id>], company_type=["investment_firms"])
+    # Collect the company_ids of the matches, plus the ultimate parent's <company_id>.
+    Function 3: get_owners_from_identifiers(identifiers=["AAPL"], owner_company_identifiers=[<company_id>, ...])
+""").strip()
+
+_OWNERS_REMAINING_EXAMPLES = dedent("""
+    Query: "What percent of Tesla is owned by institutions?"
+    Function: get_owners_from_identifiers(identifiers=["TSLA"], include_summary=True, limit=10)
+
+    Query: "How much Apple stock does Warren Buffett personally own?"
+    Function 1: get_professionals_from_identifiers(identifiers=["Berkshire Hathaway Inc."], professional_type="employees", timeframe="all")
+    # Extract the <person_id> for Warren Buffett, a former executive, so timeframe="all".
+    Function 2: get_owners_from_identifiers(identifiers=["AAPL"], owner_person_ids=[<person_id>])
+""").strip()
+
+
+def owners_description(with_corporate_tree: bool) -> str:
+    """Build the owners tool description, adding the large asset manager guidance if requested."""
+    if with_corporate_tree:
+        base = f"{_OWNERS_BASE_DESCRIPTION}\n{LARGE_ASSET_MANAGER_NOTE}"
+        owner_company_example = _OWNERS_LARGE_ASSET_MANAGER_EXAMPLE
+    else:
+        base = _OWNERS_BASE_DESCRIPTION
+        owner_company_example = _OWNERS_SINGLE_OWNER_EXAMPLE
+    return "\n\n".join(
+        [base, _OWNERS_FIRST_EXAMPLE, owner_company_example, _OWNERS_REMAINING_EXAMPLES]
+    )
+
+
 class GetOwnersFromIdentifiers(KfinanceTool):
     name: str = "get_owners_from_identifiers"
-    description: str = dedent("""
-        Get the owners (shareholders) of a list of companies from public ownership filings, with each owner's position and period_change, the change from the prior reporting period. Only the latest reporting period is available, and its end_date can be in the future.
-
-        - When possible, pass multiple identifiers in a single call. Pass a ticker as given, or the company's full name with its legal suffix (e.g. "Apple Inc.").
-        - The identifiers are the owned companies. For what a company or fund owns, use get_holdings_from_identifiers.
-        - Funds are excluded by default, since their shares are usually counted in their sponsor's or advisor's position. Don't add fund rows to other owners' totals.
-        - A null percent_shares_changed means the owner newly appears in the data.
-        - Use include_summary if a user wants high-level, aggregate ownership details for a given company
-
-        Examples:
-        Query: "Which institutions sold the most AAPL recently?"
-        Function: get_owners_from_identifiers(identifiers=["AAPL"], owner_type="institutions", position_changes=["sold"], sort_by="absolute_shares_changed", limit=10)
-
-        Query: "How much NVIDIA does BlackRock own?"
-        Function: get_owners_from_identifiers(identifiers=["NVDA"], owner_company_identifiers=["BlackRock, Inc."])
-
-        Query: "What percent of Tesla is owned by institutions?"
-        Function: get_owners_from_identifiers(identifiers=["TSLA"], include_summary=True, limit=10)
-
-        Query: "How much Apple stock does Warren Buffett personally own?"
-        Function 1: get_professionals_from_identifiers(identifiers=["Berkshire Hathaway Inc."], professional_type="employees", timeframe="all")
-        # Extract the <person_id> for Warren Buffett, a former executive, so timeframe="all".
-        Function 2: get_owners_from_identifiers(identifiers=["AAPL"], owner_person_ids=[<person_id>])
-    """).strip()
+    description: str = owners_description(with_corporate_tree=False)
     args_schema: Type[BaseModel] = GetOwnersFromIdentifiersArgs
     accepted_permissions: set[Permission] | None = {Permission.OwnershipPermission}
+
+    def apply_user_permissions(self, permissions: set[Permission]) -> None:
+        """Add the large asset manager guidance when the corporate tree tools are available."""
+        if Permission.CompanyRelationshipsPermission in permissions:
+            self.description = owners_description(with_corporate_tree=True)
 
     async def _arun(
         self,
@@ -375,23 +423,56 @@ class GetHoldingsFromIdentifiersResp(ToolRespWithIdInfoAndErrors[OwnerHoldings])
     notes: list[str] | None = None
 
 
+_HOLDINGS_BASE_DESCRIPTION = dedent("""
+    Get the holdings (portfolio) of a list of owners, such as asset managers, funds or companies, from public ownership filings. The identifiers are the owners. Holdings are ordered by total percent of portfolio, and only the latest reported holdings are available.
+
+    - When possible, pass multiple identifiers in a single call. Pass a ticker as given, or the owner's full name with its legal suffix (e.g. "The Vanguard Group, Inc."); short names of asset managers can resolve to the wrong entity.
+    - For who owns a company, use get_owners_from_identifiers.
+""").strip()
+
+_HOLDINGS_EXAMPLES = dedent("""
+    Examples:
+    Query: "What share of Berkshire Hathaway's portfolio is in Apple?"
+    Function: get_holdings_from_identifiers(identifiers=["Berkshire Hathaway Inc."], held_company_identifiers=["AAPL"])
+
+    Query: "Which public companies does BlackRock own more than 10% of?"
+    Function: get_holdings_from_identifiers(identifiers=["BlackRock, Inc."], held_company_type="public_companies", min_pct_shares_outstanding=10)
+""").strip()
+
+_HOLDINGS_LARGE_ASSET_MANAGER_EXAMPLE = dedent("""
+    Query: "How many Microsoft shares does Vanguard hold?"
+    Function 1: get_ultimate_parent_paths_from_identifiers(identifiers=["The Vanguard Group, Inc."])
+    # Extract the <company_id> of the ultimate parent.
+    Function 2: search_corporate_tree_from_identifiers(identifiers=[<company_id>], company_type=["investment_firms"])
+    # Collect the company_ids of the matches, plus the ultimate parent's <company_id>.
+    Function 3: get_holdings_from_identifiers(identifiers=[<company_id>, ...], held_company_identifiers=["MSFT"])
+    # Results come back per entity, so add them up across the entities.
+""").strip()
+
+
+def holdings_description(with_corporate_tree: bool) -> str:
+    """Build the holdings tool description, adding the large asset manager guidance if requested."""
+    if with_corporate_tree:
+        return "\n\n".join(
+            [
+                f"{_HOLDINGS_BASE_DESCRIPTION}\n{LARGE_ASSET_MANAGER_NOTE}",
+                _HOLDINGS_EXAMPLES,
+                _HOLDINGS_LARGE_ASSET_MANAGER_EXAMPLE,
+            ]
+        )
+    return f"{_HOLDINGS_BASE_DESCRIPTION}\n\n{_HOLDINGS_EXAMPLES}"
+
+
 class GetHoldingsFromIdentifiers(KfinanceTool):
     name: str = "get_holdings_from_identifiers"
-    description: str = dedent("""
-        Get the holdings (portfolio) of a list of owners, such as asset managers, funds or companies, from public ownership filings. The identifiers are the owners. Holdings are ordered by total percent of portfolio, and only the latest reported holdings are available.
-
-        - When possible, pass multiple identifiers in a single call. Pass a ticker as given, or the owner's full name with its legal suffix (e.g. "The Vanguard Group, Inc."); short names of asset managers can resolve to the wrong entity.
-        - For who owns a company, use get_owners_from_identifiers.
-
-        Examples:
-        Query: "What share of Berkshire Hathaway's portfolio is in Apple?"
-        Function: get_holdings_from_identifiers(identifiers=["Berkshire Hathaway Inc."], held_company_identifiers=["AAPL"])
-
-        Query: "Which public companies does BlackRock own more than 10% of?"
-        Function: get_holdings_from_identifiers(identifiers=["BlackRock, Inc."], held_company_type="public_companies", min_pct_shares_outstanding=10)
-    """).strip()
+    description: str = holdings_description(with_corporate_tree=False)
     args_schema: Type[BaseModel] = GetHoldingsFromIdentifiersArgs
     accepted_permissions: set[Permission] | None = {Permission.OwnershipPermission}
+
+    def apply_user_permissions(self, permissions: set[Permission]) -> None:
+        """Add the large asset manager guidance when the corporate tree tools are available."""
+        if Permission.CompanyRelationshipsPermission in permissions:
+            self.description = holdings_description(with_corporate_tree=True)
 
     async def _arun(
         self,

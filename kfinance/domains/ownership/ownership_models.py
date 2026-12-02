@@ -6,7 +6,10 @@ from strenum import StrEnum
 
 from kfinance.client.models.response_models import RespWithErrors
 from kfinance.domains.companies.company_models import CompanyId
-from kfinance.domains.corporate_tree.corporate_tree_models import CompanyType
+from kfinance.domains.corporate_tree.corporate_tree_models import (
+    COMPANY_TYPES_BY_CATEGORY,
+    CompanyType,
+)
 
 
 # Owner, holding and transaction types are kept as plain strings in the API response models, so
@@ -93,7 +96,7 @@ class OwnersSortBy(StrEnum):
 
 
 class HeldCompanyTypeCategory(StrEnum):
-    """The held company types exposed by the holdings tool, each grouping one or more CompanyTypes."""
+    """The held company types exposed by the holdings tool: every CompanyTypeCategory, plus `all`."""
 
     all = "all"
     public_companies = "public_companies"
@@ -103,31 +106,11 @@ class HeldCompanyTypeCategory(StrEnum):
     other = "other"
 
 
-_GROUPED_HELD_COMPANY_TYPES: dict[HeldCompanyTypeCategory, list[CompanyType]] = {
-    HeldCompanyTypeCategory.public_companies: [CompanyType.public_company],
-    HeldCompanyTypeCategory.private_companies: [CompanyType.private_company],
-    HeldCompanyTypeCategory.funds: [
-        CompanyType.public_fund,
-        CompanyType.private_fund,
-        CompanyType.fund_family,
-    ],
-    HeldCompanyTypeCategory.investment_firms: [
-        CompanyType.public_investment_firm,
-        CompanyType.private_investment_firm,
-        CompanyType.corporate_investment_arm,
-        CompanyType.financial_service_investment_arm,
-    ],
-}
-
-# The company types of each category. `all` sends no filter, and `other` is every type that isn't
-# in another category.
+# The company types of each category, shared with the corporate tree search so that the two tools
+# group types the same way. `all` sends no filter.
 HELD_COMPANY_TYPES_BY_CATEGORY: dict[HeldCompanyTypeCategory, list[CompanyType]] = {
-    **_GROUPED_HELD_COMPANY_TYPES,
-    HeldCompanyTypeCategory.other: [
-        company_type
-        for company_type in CompanyType
-        if not any(company_type in types for types in _GROUPED_HELD_COMPANY_TYPES.values())
-    ],
+    HeldCompanyTypeCategory(category): company_types
+    for category, company_types in COMPANY_TYPES_BY_CATEGORY.items()
 }
 
 
