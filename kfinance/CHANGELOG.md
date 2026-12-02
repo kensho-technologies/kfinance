@@ -3,7 +3,6 @@
 ## v13.3.0
 - Add `GetSnlBankRegFinancialLineItemFromIdentifiers` (`get_snl_bankreg_financial_line_item_from_identifiers`), a tool gated on the new `SnlBankRegPermission` and not yet registered in `ALL_TOOLS`, that fetches bank regulatory line items (Call Reports, Y-9C, Y-9LP/SP, NCUA 5300/5310) from S&P SNL using semantic search.
 - List line item aliases in a fixed (sorted) order, so the `get_financial_line_item_from_identifiers` schema is the same in every process.
-- Add snapshot tests (syrupy) for the relationship tool, whose definition depends on user permissions.
 
 ## v13.2.0
 - Add `CompanyScreenerPermission` for company screener beta users.
