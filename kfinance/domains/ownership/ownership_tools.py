@@ -63,7 +63,7 @@ LIMIT_DESCRIPTION = (
     f"{DEFAULT_LIMIT}. If a user explicitly requests an exhaustive answer "
     '("all", "every", "full", "complete") first query with the default limit '
     "and answer the user's question with the response. Using the provided metadata "
-    "inform the user of the large response and risk of context polution. If the user "
+    "inform the user of the large response and risk of context pollution. If the user "
     "still wishes to proceed with all results, set limit to 'all'."
 )
 
@@ -310,8 +310,8 @@ class GetOwnersFromIdentifiers(KfinanceTool):
         Function: get_owners_from_identifiers(identifiers=["TSLA"], include_summary=True, limit=10)
 
         Query: "How much Apple stock does Warren Buffett personally own?"
-        Function 1: get_professionals_from_identifiers(identifiers=["Berkshire Hathaway Inc."], professional_type="employees", timeframe="current")
-        # Extract the <person_id> for Warren Buffett.
+        Function 1: get_professionals_from_identifiers(identifiers=["Berkshire Hathaway Inc."], professional_type="employees", timeframe="all")
+        # Extract the <person_id> for Warren Buffett, a former executive, so timeframe="all".
         Function 2: get_owners_from_identifiers(identifiers=["AAPL"], owner_person_ids=[<person_id>])
     """).strip()
     args_schema: Type[BaseModel] = GetOwnersFromIdentifiersArgs
