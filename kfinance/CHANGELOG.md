@@ -1,7 +1,10 @@
 # Changelog
 
-## v13.3.1
+## v13.4.1
  - Cleaned up the list of permissions, including PremiumFinancialsPermission.
+
+## v13.4.0
+- Add ownership tools: `get_owners_from_identifiers`, `get_holdings_from_identifiers`, and `get_insider_activity_from_identifiers`.
 
 ## v13.3.0
 - Add `GetSnlBankRegFinancialLineItemFromIdentifiers` (`get_snl_bankreg_financial_line_item_from_identifiers`), a tool gated on the new `SnlBankRegPermission` and not yet registered in `ALL_TOOLS`, that fetches bank regulatory line items (Call Reports, Y-9C, Y-9LP/SP, NCUA 5300/5310) from S&P SNL using semantic search.
