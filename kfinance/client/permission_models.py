@@ -43,3 +43,4 @@ class Permission(StrEnum):
     SFCurrentPermission = "SFCurrentPermission"
     SFFullHistoryPermission = "SFFullHistoryPermission"
     CompanyScreenerPermission = "CompanyScreenerPermission"
+    SubmitFeedbackPermission = "SubmitFeedbackPermission"

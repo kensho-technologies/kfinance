@@ -1,5 +1,8 @@
 # Changelog
 
+## v13.5.0
+- Add `SubmitFeedbackPermission` for the submit feedback tool. It is opt-in (disabled by default).
+
 ## v13.4.0
 - Add ownership tools: `get_owners_from_identifiers`, `get_holdings_from_identifiers`, and `get_insider_activity_from_identifiers`.
 
