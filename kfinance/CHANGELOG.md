@@ -1,5 +1,8 @@
 # Changelog
 
+## v13.3.1
+- Limit the `get_snl_bankreg_financial_line_item_from_identifiers` tool to 50 identifiers per call, matching the `/line_item/snl` API limit.
+
 ## v13.3.0
 - Add `GetSnlBankRegFinancialLineItemFromIdentifiers` (`get_snl_bankreg_financial_line_item_from_identifiers`), a tool gated on the new `SnlBankRegPermission` and not yet registered in `ALL_TOOLS`, that fetches bank regulatory line items (Call Reports, Y-9C, Y-9LP/SP, NCUA 5300/5310) from S&P SNL using semantic search.
 - List line item aliases in a fixed (sorted) order, so the `get_financial_line_item_from_identifiers` schema is the same in every process.

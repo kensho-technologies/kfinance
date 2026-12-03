@@ -16,12 +16,22 @@ from kfinance.domains.line_items.line_item_tools import (
 from kfinance.domains.line_items.response_notes import insert_source_link_note
 from kfinance.integrations.tool_calling.tool_calling_models import (
     KfinanceTool,
+    ToolArgsWithIdentifiers,
     ToolRespWithIdInfoAndErrors,
     ValidQuarter,
 )
 
 
+# The most companies `/line_item/snl` accepts in one request.
+SNL_MAX_IDENTIFIERS = 50
+
+
 class GetSnlBankRegFinancialLineItemFromIdentifiersArgs(BaseFinancialLineItemFromIdentifiersArgs):
+    identifiers: list[str] = Field(
+        min_length=1,
+        max_length=SNL_MAX_IDENTIFIERS,
+        description=ToolArgsWithIdentifiers.model_fields["identifiers"].description,
+    )
     line_item_search: str = Field(
         description=(
             "The financial metric or regulatory data point to retrieve from bank regulatory "
@@ -86,7 +96,7 @@ class GetSnlBankRegFinancialLineItemFromIdentifiersResp(ToolRespWithIdInfoAndErr
 
 class GetSnlBankRegFinancialLineItemFromIdentifiers(KfinanceTool):
     name: str = "get_snl_bankreg_financial_line_item_from_identifiers"
-    description: str = dedent("""
+    description: str = dedent(f"""
         Get commonly used financial metrics for banks from their regulatory filings, using
         semantic search. The freeform `line_item_search` query is matched against S&P SNL's
         bank regulatory (BankReg) catalog, which covers Call Report Financials - 031, 041, 051,
@@ -121,7 +131,7 @@ class GetSnlBankRegFinancialLineItemFromIdentifiers(KfinanceTool):
         - BankReg fiscal and calendar periods are always aligned: FY2026Q2 = the quarter
           ending 2026-06-30. `calendar_type` only changes the period key prefix (FY vs CY).
         - Only dollar amounts carry a currency; ratios, counts, and percentages do not.
-        - When possible, pass multiple identifiers in a single call.
+        - When possible, pass multiple identifiers (up to {SNL_MAX_IDENTIFIERS}) in a single call.
         - To fetch the most recent value, leave all time parameters as null.
         - To filter by time, use either absolute time (start_year, end_year, start_quarter,
           end_quarter) OR relative time (num_periods, num_periods_back)—but not both.

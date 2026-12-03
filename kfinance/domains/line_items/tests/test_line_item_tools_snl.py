@@ -12,7 +12,9 @@ from kfinance.conftest import NON_EXISTENT_ERROR, SPGI_ID_TRIPLE
 from kfinance.domains.line_items.line_item_models import CalendarType, LineItemResp
 from kfinance.domains.line_items.line_item_tools_snl import (
     SNL_ALTERNATIVES_NOTE,
+    SNL_MAX_IDENTIFIERS,
     GetSnlBankRegFinancialLineItemFromIdentifiers,
+    GetSnlBankRegFinancialLineItemFromIdentifiersArgs,
     GetSnlBankRegFinancialLineItemFromIdentifiersResp,
     SnlLineItemMatchForIdentifiers,
     fetch_snl_bankreg_line_item_from_company_ids,
@@ -316,6 +318,13 @@ class TestGetSnlBankRegFinancialLineItemTool:
                 {"identifiers": ["SPGI"], "line_item_search": "x", "period_type": "weekly"},
                 id="invalid period_type",
             ),
+            pytest.param(
+                {
+                    "identifiers": [f"C_{i}" for i in range(SNL_MAX_IDENTIFIERS + 1)],
+                    "line_item_search": "x",
+                },
+                id="too many identifiers",
+            ),
         ],
     )
     @pytest.mark.asyncio
@@ -353,3 +362,18 @@ class TestGetSnlBankRegFinancialLineItemTool:
         assert "errors" not in resp
         assert resp["data_source"] == "SNL"
         assert "SPGI" in resp["results"]
+
+
+class TestGetSnlBankRegFinancialLineItemFromIdentifiersArgs:
+    def test_accepts_the_maximum_number_of_identifiers(self) -> None:
+        identifiers = [f"C_{i}" for i in range(SNL_MAX_IDENTIFIERS)]
+        args = GetSnlBankRegFinancialLineItemFromIdentifiersArgs(
+            identifiers=identifiers, line_item_search="total deposits"
+        )
+        assert args.identifiers == identifiers
+
+    def test_coerces_a_bare_identifier_string(self) -> None:
+        args = GetSnlBankRegFinancialLineItemFromIdentifiersArgs.model_validate(
+            {"identifiers": "SPGI", "line_item_search": "total deposits"}
+        )
+        assert args.identifiers == ["SPGI"]
