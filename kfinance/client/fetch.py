@@ -53,7 +53,12 @@ from kfinance.domains.professionals.professionals_models import (
     ProfessionalType,
     Timeframe,
 )
-from kfinance.domains.ratings.ratings_models import IssuerRatingsResp, SecurityRatingsResp
+from kfinance.domains.ratings.ratings_models import (
+    IssuerRatingsResp,
+    RevenueSourceSecuritiesResp,
+    RevenueSourcesResp,
+    SecurityRatingsResp,
+)
 from kfinance.domains.relationships.relationship_models import (
     RelationshipResponse,
     RelationshipType,
@@ -1276,3 +1281,43 @@ class KFinanceApiClient:
 
         response_data = self.fetch(url, method="POST", request_body=request_body)
         return SecurityRatingsResp.model_validate(response_data)
+
+    def fetch_revenue_sources(
+        self,
+        entity_ids: list[int],
+    ) -> RevenueSourcesResp:
+        """Get revenue sources for one or more entities.
+
+        :param entity_ids: The list of entity IDs to fetch revenue sources for.
+        :type entity_ids: list[int]
+        :return: Revenue sources response containing revenue sources grouped by entity ID.
+        :rtype: RevenueSourcesResp
+        """
+        url = f"{self.url_base}ratings/revenue_sources/"
+
+        request_body: dict[str, Any] = {
+            "entity_ids": entity_ids,
+        }
+
+        response_data = self.fetch(url, method="POST", request_body=request_body)
+        return RevenueSourcesResp.model_validate(response_data)
+
+    def fetch_revenue_source_securities(
+        self,
+        revenue_source_ids: list[int],
+    ) -> RevenueSourceSecuritiesResp:
+        """Get the CIQ security IDs for one or more revenue sources.
+
+        :param revenue_source_ids: The list of revenue source IDs to fetch securities for.
+        :type revenue_source_ids: list[int]
+        :return: Revenue source securities response containing security IDs grouped by revenue source ID.
+        :rtype: RevenueSourceSecuritiesResp
+        """
+        url = f"{self.url_base}ratings/revenue_source_securities/"
+
+        request_body: dict[str, Any] = {
+            "revenue_source_ids": revenue_source_ids,
+        }
+
+        response_data = self.fetch(url, method="POST", request_body=request_body)
+        return RevenueSourceSecuritiesResp.model_validate(response_data)

@@ -1,7 +1,10 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel, Field, model_validator
+
+
+T = TypeVar("T")
 
 
 class EntityInfo(BaseModel):
@@ -77,8 +80,8 @@ class EntityIdResp(BaseModel):
             return data
 
 
-class EntityInfoWithResult(BaseModel):
-    """Entity information combined with issuer ratings data.
+class EntityInfoWithResult(BaseModel, Generic[T]):
+    """Entity information combined with the result for that entity.
 
     Uses entity_name instead of company_name since entities can represent
     non-company entities (countries, sovereigns, etc.).
@@ -87,7 +90,7 @@ class EntityInfoWithResult(BaseModel):
     entity_name: str | None
     ticker: str | None
     country: str | None
-    data: "IssuerRatings"
+    data: T
 
 
 class RatingDetail(BaseModel):
@@ -149,4 +152,37 @@ class SecurityRatingsResp(BaseModel):
     """Response structure for security-level ratings."""
 
     results: dict[str, SecurityRatings] = Field(default_factory=dict)
+    errors: dict[str, str] = Field(default_factory=dict)
+
+
+class RevenueSource(BaseModel):
+    """A single revenue source belonging to an entity."""
+
+    revenue_source_id: int
+    revenue_source_name: str
+
+
+class RevenueSources(BaseModel):
+    """Response structure for a single entity's revenue sources."""
+
+    revenue_sources: list[RevenueSource] = Field(default_factory=list)
+
+
+class RevenueSourcesResp(BaseModel):
+    """Response structure for revenue sources, keyed by entity id."""
+
+    results: dict[str, RevenueSources] = Field(default_factory=dict)
+    errors: dict[str, str] = Field(default_factory=dict)
+
+
+class RevenueSourceSecurities(BaseModel):
+    """Response structure for the CIQ security ids under a single revenue source."""
+
+    securities: list[int] = Field(default_factory=list)
+
+
+class RevenueSourceSecuritiesResp(BaseModel):
+    """Response structure for revenue source securities, keyed by revenue source id."""
+
+    results: dict[str, RevenueSourceSecurities] = Field(default_factory=dict)
     errors: dict[str, str] = Field(default_factory=dict)
