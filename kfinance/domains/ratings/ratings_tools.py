@@ -1,17 +1,23 @@
 import json
 from textwrap import dedent
-from typing import Any, Type
+from typing import Any, Generic, Type, TypeVar
 
 import httpx2
 from pydantic import BaseModel, Field, field_validator
+from typing_extensions import Self
 
 from kfinance.client.permission_models import Permission
 from kfinance.domains.ratings.id_resolution import resolve_entities
 from kfinance.domains.ratings.ratings_models import (
+    EntityIdResp,
     EntityInfo,
     EntityInfoWithResult,
     IssuerRatings,
     IssuerRatingsResp,
+    RevenueSources,
+    RevenueSourceSecurities,
+    RevenueSourceSecuritiesResp,
+    RevenueSourcesResp,
     SecurityRatings,
     SecurityRatingsResp,
 )
@@ -22,29 +28,59 @@ from kfinance.integrations.tool_calling.tool_calling_models import (
 )
 
 
+T = TypeVar("T")
+
+
+def coerce_to_str_list(v: Any) -> list[str]:
+    """Handle bare string or int and stringified JSON list.
+
+    Coerces single values and JSON strings into list[str].
+    """
+    if isinstance(v, str):
+        v = v.strip()
+        # Handle stringified JSON lists like '["123", "456"]'
+        if v.startswith("[") and v.endswith("]"):
+            try:
+                parsed = json.loads(v)
+                if isinstance(parsed, list):
+                    return [str(item) for item in parsed]
+            except (json.JSONDecodeError, ValueError):
+                pass
+        # Bare string like "123456789" -> ["123456789"]
+        return [v]
+    # Handle bare int like 123456789 -> ["123456789"]
+    if isinstance(v, int):
+        return [str(v)]
+    # Already a list
+    return [str(item) for item in v]
+
+
 class GetIssuerRatingsFromIdentifiersArgs(ToolArgsWithIdentifiers):
     pass
 
 
-class GetIssuerRatingsFromIdentifiersResp(ToolRespWithErrors):
-    """Response for issuer ratings using EntityInfo instead of IdentificationTripleWithCompanyInfo."""
+class ToolRespWithEntityInfoAndErrors(ToolRespWithErrors, Generic[T]):
+    """A tool response that combines each identifier's result with its resolved EntityInfo.
 
-    results: dict[str, EntityInfoWithResult]
+    The ratings equivalent of ToolRespWithIdInfoAndErrors, which only supports companies.
+    """
+
+    results: dict[str, EntityInfoWithResult[T]]
 
     @classmethod
     def create(
         cls,
-        identifier_results: dict[str, IssuerRatings],
+        identifier_results: dict[str, T],
         identifier_info: dict[str, EntityInfo],
         errors: list[str],
-    ) -> "GetIssuerRatingsFromIdentifiersResp":
-        """Factory method to create response by combining ratings with entity info."""
-        combined_results: dict[str, EntityInfoWithResult] = {}
+    ) -> Self:
+        """Factory method to create response by combining results with entity info."""
+        combined_results: dict[str, EntityInfoWithResult[T]] = {}
 
         for identifier, result in identifier_results.items():
             entity_info = identifier_info[identifier]
 
-            combined_results[identifier] = EntityInfoWithResult(
+            combined_results[identifier] = EntityInfoWithResult[T](
                 data=result,
                 entity_name=entity_info.entity_name,
                 ticker=entity_info.ticker,
@@ -52,6 +88,10 @@ class GetIssuerRatingsFromIdentifiersResp(ToolRespWithErrors):
             )
 
         return cls(results=combined_results, errors=errors)
+
+
+class GetIssuerRatingsFromIdentifiersResp(ToolRespWithEntityInfoAndErrors[IssuerRatings]):
+    pass
 
 
 class GetSecurityRatingsFromIdentifiersArgs(BaseModel):
@@ -63,33 +103,41 @@ class GetSecurityRatingsFromIdentifiersArgs(BaseModel):
     @field_validator("security_identifiers", mode="before")
     @classmethod
     def coerce_security_identifiers(cls, v: Any) -> list[str]:
-        """Handle bare string or int and stringified JSON list.
-
-        Coerces single values and JSON strings into list[str].
-        """
-        if isinstance(v, str):
-            v = v.strip()
-            # Handle stringified JSON lists like '["123", "456"]'
-            if v.startswith("[") and v.endswith("]"):
-                try:
-                    parsed = json.loads(v)
-                    if isinstance(parsed, list):
-                        return [str(item) for item in parsed]
-                except (json.JSONDecodeError, ValueError):
-                    pass
-            # Bare string like "123456789" -> ["123456789"]
-            return [v]
-        # Handle bare int like 123456789 -> ["123456789"]
-        if isinstance(v, int):
-            return [str(v)]
-        # Already a list
-        return [str(item) for item in v]
+        """Handle bare string or int and stringified JSON list."""
+        return coerce_to_str_list(v)
 
 
 class GetSecurityRatingsFromIdentifiersResp(ToolRespWithErrors):
     """Response for security ratings."""
 
     results: dict[str, SecurityRatings] = Field(default_factory=dict)
+
+
+class GetRevenueSourcesFromIdentifiersArgs(ToolArgsWithIdentifiers):
+    pass
+
+
+class GetRevenueSourcesFromIdentifiersResp(ToolRespWithEntityInfoAndErrors[RevenueSources]):
+    pass
+
+
+class GetSecuritiesFromRevenueSourceIdsArgs(BaseModel):
+    revenue_source_ids: list[int] = Field(
+        min_length=1,
+        description="The revenue source ids, as returned by get_revenue_sources_from_identifiers",
+    )
+
+    @field_validator("revenue_source_ids", mode="before")
+    @classmethod
+    def coerce_revenue_source_ids(cls, v: Any) -> list[str]:
+        """Handle bare string or int and stringified JSON list."""
+        return coerce_to_str_list(v)
+
+
+class GetSecuritiesFromRevenueSourceIdsResp(ToolRespWithErrors):
+    """Response for revenue source securities."""
+
+    results: dict[str, RevenueSourceSecurities] = Field(default_factory=dict)
 
 
 class GetIssuerRatingsFromIdentifiers(KfinanceTool):
@@ -188,6 +236,122 @@ class GetSecurityRatingsFromIdentifiers(KfinanceTool):
         )
 
 
+class GetRevenueSourcesFromIdentifiers(KfinanceTool):
+    name: str = "get_revenue_sources_from_identifiers"
+    description: str = dedent("""
+        Get the revenue sources for one or more entities.
+
+        A revenue source is a stream of revenue (e.g., a water system, a sales tax, a toll road) that backs
+        an entity's debt. Each revenue source is returned with its revenue_source_id and name.
+
+        - Supports multiple identifiers in a single call (tickers, entity IDs, entity names, ISO alpha-3 codes, ISINs, CUSIPs).
+        - Use the returned revenue_source_ids with get_securities_from_revenue_source_ids to find the
+          securities backed by each revenue source.
+
+        Examples:
+        Query: "What are the revenue sources for the City of New York?"
+        Function: get_revenue_sources_from_identifiers(identifiers=["City of New York"])
+
+        Query: "List the revenue sources for Chicago and Los Angeles"
+        Function: get_revenue_sources_from_identifiers(identifiers=["Chicago", "Los Angeles"])
+    """).strip()
+    args_schema: Type[BaseModel] = GetRevenueSourcesFromIdentifiersArgs
+    accepted_permissions: set[Permission] | None = {
+        Permission.RatingsPermission,
+        Permission.RatingsTrialPermission,
+        Permission.PF10YearHistoryPermission,
+        Permission.PFCurrentPermission,
+        Permission.PFFullHistoryPermission,
+    }
+
+    async def _arun(
+        self,
+        identifiers: list[str],
+    ) -> GetRevenueSourcesFromIdentifiersResp:
+        """"""
+        return await get_revenue_sources_from_identifiers(
+            identifiers=identifiers,
+            httpx_client=self.kfinance_client.httpx_client,
+        )
+
+
+class GetSecuritiesFromRevenueSourceIds(KfinanceTool):
+    name: str = "get_securities_from_revenue_source_ids"
+    description: str = dedent("""
+        Get the CIQ security ids of the securities backed by one or more revenue sources.
+
+        - Only accepts revenue_source_ids. Use get_revenue_sources_from_identifiers first to look up
+          the revenue_source_ids for an entity.
+        - The returned security ids can be passed to get_security_ratings_from_identifiers to get
+          the ratings of each security.
+
+        Examples:
+        Query: "What securities are backed by revenue source 12345?"
+        Function: get_securities_from_revenue_source_ids(revenue_source_ids=[12345])
+
+        Query: "Get the securities for revenue sources 12345 and 67890."
+        Function: get_securities_from_revenue_source_ids(revenue_source_ids=[12345, 67890])
+    """).strip()
+    args_schema: Type[BaseModel] = GetSecuritiesFromRevenueSourceIdsArgs
+    accepted_permissions: set[Permission] | None = {
+        Permission.RatingsPermission,
+        Permission.RatingsTrialPermission,
+        Permission.PF10YearHistoryPermission,
+        Permission.PFCurrentPermission,
+        Permission.PFFullHistoryPermission,
+    }
+
+    async def _arun(
+        self,
+        revenue_source_ids: list[int],
+    ) -> GetSecuritiesFromRevenueSourceIdsResp:
+        """"""
+        return await get_securities_from_revenue_source_ids(
+            revenue_source_ids=revenue_source_ids,
+            httpx_client=self.kfinance_client.httpx_client,
+        )
+
+
+def map_entity_id_results_to_identifiers(
+    entity_resp: EntityIdResp,
+    results: dict[str, T],
+    api_errors: dict[str, str],
+    errors: list[str],
+) -> dict[str, T]:
+    """Map results keyed by entity_id back to the original identifiers.
+
+    API errors are appended to `errors`, including what each identifier resolved to.
+    """
+    # Reverse lookup: entity_id -> original identifier and resolved entity info
+    entity_id_to_info = {
+        entity_info.entity_id: (identifier, entity_info)
+        for identifier, entity_info in entity_resp.identifiers_resolved.items()
+    }
+
+    identifier_results = {}
+    for entity_id_str, data in results.items():
+        entity_id = int(entity_id_str)
+        original_identifier, _ = entity_id_to_info[entity_id]
+        identifier_results[original_identifier] = data
+
+    for entity_id_str, error in api_errors.items():
+        entity_id = int(entity_id_str)
+        original_identifier, entity_info = entity_id_to_info.get(
+            entity_id,
+            (entity_id_str, None),
+        )
+
+        if entity_info:
+            errors.append(
+                f"{original_identifier} (resolved to {entity_info.entity_name}, "
+                f"entity ID {entity_id}): {error}"
+            )
+        else:
+            errors.append(f"{original_identifier}: {error}")
+
+    return identifier_results
+
+
 async def get_issuer_ratings_from_identifiers(
     identifiers: list[str],
     httpx_client: httpx2.AsyncClient,
@@ -216,34 +380,12 @@ async def get_issuer_ratings_from_identifiers(
         httpx_client=httpx_client,
     )
 
-    # Map results back from entity_id to original identifier
-    # Reverse lookup: entity_id -> original identifier and resolved entity info
-    entity_id_to_info = {
-        entity_info.entity_id: (identifier, entity_info)
-        for identifier, entity_info in entity_resp.identifiers_resolved.items()
-    }
-
-    identifier_results = {}
-    for entity_id_str, ratings_data in result.results.items():
-        entity_id = int(entity_id_str)
-        original_identifier, _ = entity_id_to_info[entity_id]
-        identifier_results[original_identifier] = ratings_data
-
-    # Add errors from API, including what each identifier resolved to
-    for entity_id_str, error in result.errors.items():
-        entity_id = int(entity_id_str)
-        original_identifier, entity_info = entity_id_to_info.get(
-            entity_id,
-            (entity_id_str, None),
-        )
-
-        if entity_info:
-            errors.append(
-                f"{original_identifier} (resolved to {entity_info.entity_name}, "
-                f"entity ID {entity_id}): {error}"
-            )
-        else:
-            errors.append(f"{original_identifier}: {error}")
+    identifier_results = map_entity_id_results_to_identifiers(
+        entity_resp=entity_resp,
+        results=result.results,
+        api_errors=result.errors,
+        errors=errors,
+    )
 
     return GetIssuerRatingsFromIdentifiersResp.create(
         identifier_results=identifier_results,
@@ -266,6 +408,66 @@ async def get_security_ratings_from_identifiers(
     # Results are already mapped from original identifier to ciq security id.
     errors = [f"{identifier}: {error}" for identifier, error in result.errors.items()]
     return GetSecurityRatingsFromIdentifiersResp(
+        results=result.results,
+        errors=errors,
+    )
+
+
+async def get_revenue_sources_from_identifiers(
+    identifiers: list[str],
+    httpx_client: httpx2.AsyncClient,
+) -> GetRevenueSourcesFromIdentifiersResp:
+    """Fetch revenue sources for a list of identifiers."""
+
+    entity_resp = await resolve_entities(identifiers=identifiers, httpx_client=httpx_client)
+    errors: list[str] = [
+        f"{identifier}: {error}" for identifier, error in entity_resp.errors.items()
+    ]
+
+    # check if identifiers were resolved
+    if not entity_resp.identifiers_resolved:
+        return GetRevenueSourcesFromIdentifiersResp.create(
+            identifier_results={},
+            identifier_info={},
+            errors=errors,
+        )
+
+    entity_ids = [
+        entity_info.entity_id for entity_info in entity_resp.identifiers_resolved.values()
+    ]
+
+    result = await fetch_revenue_sources_from_identifiers(
+        entity_ids=entity_ids,
+        httpx_client=httpx_client,
+    )
+
+    identifier_results = map_entity_id_results_to_identifiers(
+        entity_resp=entity_resp,
+        results=result.results,
+        api_errors=result.errors,
+        errors=errors,
+    )
+
+    return GetRevenueSourcesFromIdentifiersResp.create(
+        identifier_results=identifier_results,
+        identifier_info=entity_resp.identifiers_resolved,
+        errors=errors,
+    )
+
+
+async def get_securities_from_revenue_source_ids(
+    revenue_source_ids: list[int],
+    httpx_client: httpx2.AsyncClient,
+) -> GetSecuritiesFromRevenueSourceIdsResp:
+    """Fetch the securities for a list of revenue source ids."""
+
+    result = await fetch_securities_from_revenue_source_ids(
+        revenue_source_ids=revenue_source_ids,
+        httpx_client=httpx_client,
+    )
+
+    errors = [f"{revenue_source_id}: {error}" for revenue_source_id, error in result.errors.items()]
+    return GetSecuritiesFromRevenueSourceIdsResp(
         results=result.results,
         errors=errors,
     )
@@ -295,3 +497,29 @@ async def fetch_security_ratings_from_identifiers(
     resp = await httpx_client.post(url=url, json=payload)
     resp.raise_for_status()
     return SecurityRatingsResp.model_validate(resp.json())
+
+
+async def fetch_revenue_sources_from_identifiers(
+    entity_ids: list[int],
+    httpx_client: httpx2.AsyncClient,
+) -> RevenueSourcesResp:
+    """Fetch revenue sources for one or more entities."""
+    url = "/ratings/revenue_sources/"
+    payload: dict[str, list[int]] = {"entity_ids": entity_ids}
+
+    resp = await httpx_client.post(url=url, json=payload)
+    resp.raise_for_status()
+    return RevenueSourcesResp.model_validate(resp.json())
+
+
+async def fetch_securities_from_revenue_source_ids(
+    revenue_source_ids: list[int],
+    httpx_client: httpx2.AsyncClient,
+) -> RevenueSourceSecuritiesResp:
+    """Fetch the CIQ security ids for one or more revenue sources."""
+    url = "/ratings/revenue_source_securities/"
+    payload: dict[str, list[int]] = {"revenue_source_ids": revenue_source_ids}
+
+    resp = await httpx_client.post(url=url, json=payload)
+    resp.raise_for_status()
+    return RevenueSourceSecuritiesResp.model_validate(resp.json())

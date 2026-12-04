@@ -9,14 +9,24 @@ from kfinance.domains.ratings.ratings_models import (
     IssuerRatingTypeData,
     RatingDetail,
     RatingTypeData,
+    RevenueSource,
+    RevenueSources,
+    RevenueSourceSecurities,
     SecurityRatings,
 )
 from kfinance.domains.ratings.ratings_tools import (
     GetIssuerRatingsFromIdentifiersResp,
+    GetRevenueSourcesFromIdentifiersResp,
+    GetSecuritiesFromRevenueSourceIdsArgs,
+    GetSecuritiesFromRevenueSourceIdsResp,
     GetSecurityRatingsFromIdentifiersResp,
     fetch_issuer_ratings_from_identifiers,
+    fetch_revenue_sources_from_identifiers,
+    fetch_securities_from_revenue_source_ids,
     fetch_security_ratings_from_identifiers,
     get_issuer_ratings_from_identifiers,
+    get_revenue_sources_from_identifiers,
+    get_securities_from_revenue_source_ids,
     get_security_ratings_from_identifiers,
 )
 
@@ -372,3 +382,180 @@ class TestRatings:
         )
 
         assert resp == expected_resp
+
+
+@pytest.fixture
+def add_spgi_revenue_sources_mock_resp(httpx2_mock) -> None:
+    """Add mock response for SPGI revenue sources."""
+    httpx2_mock.post("https://kfinance.kensho.com/api/v1/ratings/revenue_sources/").respond(
+        json={
+            "results": {
+                "21719": {
+                    "revenue_sources": [
+                        {"revenue_source_id": 1001, "revenue_source_name": "General Obligation"},
+                        {"revenue_source_id": 1002, "revenue_source_name": "Water Revenue"},
+                    ]
+                }
+            },
+            "errors": {},
+        }
+    )
+
+
+class TestRevenueSources:
+    expected_spgi_revenue_sources = RevenueSources(
+        revenue_sources=[
+            RevenueSource(revenue_source_id=1001, revenue_source_name="General Obligation"),
+            RevenueSource(revenue_source_id=1002, revenue_source_name="Water Revenue"),
+        ]
+    )
+
+    @pytest.mark.asyncio
+    async def test_fetch_revenue_sources_from_identifiers(
+        self, httpx_client: httpx2.AsyncClient, add_spgi_revenue_sources_mock_resp: None
+    ) -> None:
+        """
+        WHEN we request SPGI's revenue sources (using entity_id)
+        THEN we get back SPGI's revenue sources.
+        """
+
+        resp = await fetch_revenue_sources_from_identifiers(
+            entity_ids=[21719],
+            httpx_client=httpx_client,
+        )
+
+        assert resp.results["21719"] == self.expected_spgi_revenue_sources
+        assert resp.errors == {}
+
+    @pytest.mark.asyncio
+    async def test_get_revenue_sources_from_identifiers(
+        self,
+        httpx_client: httpx2.AsyncClient,
+        add_spgi_resolve_entities_mock_resp: None,
+        add_spgi_revenue_sources_mock_resp: None,
+    ) -> None:
+        """
+        WHEN we request revenue sources for SPGI and a non-existent identifier
+        THEN we get back SPGI's revenue sources and an error for the non-existent identifier.
+        """
+
+        expected_resp = GetRevenueSourcesFromIdentifiersResp.create(
+            identifier_results={"SPGI": self.expected_spgi_revenue_sources},
+            identifier_info={"SPGI": SPGI_ENTITY_INFO},
+            errors=[
+                "non-existent-company: No identification triple found for the provided identifier: NON-EXISTENT-COMPANY of type: ticker"
+            ],
+        )
+
+        resp = await get_revenue_sources_from_identifiers(
+            identifiers=["SPGI", "non-existent-company"],
+            httpx_client=httpx_client,
+        )
+
+        assert resp == expected_resp
+
+    @pytest.mark.asyncio
+    async def test_get_revenue_sources_with_api_error(
+        self,
+        httpx_client: httpx2.AsyncClient,
+        httpx2_mock,
+    ) -> None:
+        """
+        WHEN the revenue sources API returns an error
+        THEN the error keeps the API's message and identifies what the original identifier
+            resolved to.
+        """
+        httpx2_mock.post("https://kfinance.kensho.com/api/v1/ratings/resolve_entities/").respond(
+            json={
+                "data": {
+                    "USA": {
+                        "entity_id": 4217533,
+                        "entity_name": "United States",
+                        "ticker": None,
+                        "country": "USA",
+                    }
+                }
+            }
+        )
+        httpx2_mock.post("https://kfinance.kensho.com/api/v1/ratings/revenue_sources/").respond(
+            json={"results": {}, "errors": {"4217533": "No results found."}}
+        )
+
+        expected_resp = GetRevenueSourcesFromIdentifiersResp.create(
+            identifier_results={},
+            identifier_info={},
+            errors=["USA (resolved to United States, entity ID 4217533): No results found."],
+        )
+
+        resp = await get_revenue_sources_from_identifiers(
+            identifiers=["USA"],
+            httpx_client=httpx_client,
+        )
+
+        assert resp == expected_resp
+
+    @pytest.mark.asyncio
+    async def test_fetch_securities_from_revenue_source_ids(
+        self, httpx_client: httpx2.AsyncClient, httpx2_mock
+    ) -> None:
+        """
+        WHEN we request the securities for a revenue source
+        THEN we get back the revenue source's CIQ security ids.
+        """
+        httpx2_mock.post(
+            "https://kfinance.kensho.com/api/v1/ratings/revenue_source_securities/"
+        ).respond(json={"results": {"1001": {"securities": [123456789, 987654321]}}, "errors": {}})
+
+        resp = await fetch_securities_from_revenue_source_ids(
+            revenue_source_ids=[1001],
+            httpx_client=httpx_client,
+        )
+
+        assert resp.results["1001"] == RevenueSourceSecurities(securities=[123456789, 987654321])
+        assert resp.errors == {}
+
+    @pytest.mark.asyncio
+    async def test_get_securities_from_revenue_source_ids(
+        self, httpx_client: httpx2.AsyncClient, httpx2_mock
+    ) -> None:
+        """
+        WHEN we request securities for a valid and an invalid revenue source id
+        THEN we get back the valid revenue source's securities and an error for the invalid one.
+        """
+        httpx2_mock.post(
+            "https://kfinance.kensho.com/api/v1/ratings/revenue_source_securities/"
+        ).respond(
+            json={
+                "results": {"1001": {"securities": [123456789]}},
+                "errors": {"9999": "No securities found for revenue source 9999"},
+            }
+        )
+
+        expected_resp = GetSecuritiesFromRevenueSourceIdsResp(
+            results={"1001": RevenueSourceSecurities(securities=[123456789])},
+            errors=["9999: No securities found for revenue source 9999"],
+        )
+
+        resp = await get_securities_from_revenue_source_ids(
+            revenue_source_ids=[1001, 9999],
+            httpx_client=httpx_client,
+        )
+
+        assert resp == expected_resp
+
+    @pytest.mark.parametrize(
+        "revenue_source_ids",
+        [
+            pytest.param(1001, id="bare int"),
+            pytest.param("1001", id="bare string"),
+            pytest.param("[1001]", id="stringified json list"),
+            pytest.param(["1001"], id="list of strings"),
+        ],
+    )
+    def test_revenue_source_ids_coercion(self, revenue_source_ids) -> None:
+        """
+        WHEN revenue_source_ids are passed as a bare value, a JSON string, or a list of strings
+        THEN they are coerced into a list of ints.
+        """
+        args = GetSecuritiesFromRevenueSourceIdsArgs(revenue_source_ids=revenue_source_ids)
+        assert args.revenue_source_ids == [1001]

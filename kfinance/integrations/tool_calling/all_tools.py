@@ -52,6 +52,8 @@ from kfinance.domains.professionals.professionals_tools import (
 )
 from kfinance.domains.ratings.ratings_tools import (
     GetIssuerRatingsFromIdentifiers,
+    GetRevenueSourcesFromIdentifiers,
+    GetSecuritiesFromRevenueSourceIds,
     GetSecurityRatingsFromIdentifiers,
 )
 from kfinance.domains.relationships.relationship_tools import GetRelationshipFromIdentifiers
@@ -125,6 +127,8 @@ ALL_TOOLS: list[type[KfinanceTool]] = [
     # Ratings
     GetIssuerRatingsFromIdentifiers,
     GetSecurityRatingsFromIdentifiers,
+    GetRevenueSourcesFromIdentifiers,
+    GetSecuritiesFromRevenueSourceIds,
     # Corporate Tree
     GetUltimateParentPathsFromIdentifiers,
     SearchCorporateTreeFromIdentifiers,

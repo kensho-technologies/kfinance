@@ -28,7 +28,12 @@ from kfinance.domains.estimates.estimates_models import (
     ConsensusTargetPriceItem,
 )
 from kfinance.domains.key_developments.key_devs_models import KeyDevCategoryType, KeyDevEventType
-from kfinance.domains.ratings.ratings_models import IssuerRatingsResp, SecurityRatingsResp
+from kfinance.domains.ratings.ratings_models import (
+    IssuerRatingsResp,
+    RevenueSourceSecuritiesResp,
+    RevenueSourcesResp,
+    SecurityRatingsResp,
+)
 from kfinance.domains.relationships.relationship_models import (
     RelatedCompany,
     RelationshipResponse,
@@ -880,6 +885,60 @@ class TestFetchSecurityRatings:
         assert "123456789" in resp.results
         assert "XXXXX" in resp.results
         assert resp.errors == {}
+
+
+class TestFetchRevenueSources:
+    def test_fetch_revenue_sources(self, httpx2_mock: Router, mock_client: Client) -> None:
+        """
+        GIVEN a request to fetch revenue sources for entity IDs
+        WHEN the API returns a response
+        THEN the response can be successfully parsed into a RevenueSourcesResp object
+        """
+        http_resp = {
+            "results": {
+                "21719": {
+                    "revenue_sources": [
+                        {"revenue_source_id": 1001, "revenue_source_name": "General Obligation"}
+                    ]
+                }
+            },
+            "errors": {"12345": "No results found."},
+        }
+        expected_resp = RevenueSourcesResp.model_validate(http_resp)
+
+        httpx2_mock.post(
+            f"{mock_client.kfinance_api_client.url_base}ratings/revenue_sources/",
+        ).respond(json=http_resp)
+
+        resp = mock_client.kfinance_api_client.fetch_revenue_sources(entity_ids=[21719, 12345])
+
+        assert resp == expected_resp
+
+
+class TestFetchRevenueSourceSecurities:
+    def test_fetch_revenue_source_securities(
+        self, httpx2_mock: Router, mock_client: Client
+    ) -> None:
+        """
+        GIVEN a request to fetch securities for revenue source IDs
+        WHEN the API returns a response
+        THEN the response can be successfully parsed into a RevenueSourceSecuritiesResp object
+        """
+        http_resp = {
+            "results": {"1001": {"securities": [123456789, 987654321]}},
+            "errors": {},
+        }
+        expected_resp = RevenueSourceSecuritiesResp.model_validate(http_resp)
+
+        httpx2_mock.post(
+            f"{mock_client.kfinance_api_client.url_base}ratings/revenue_source_securities/",
+        ).respond(json=http_resp)
+
+        resp = mock_client.kfinance_api_client.fetch_revenue_source_securities(
+            revenue_source_ids=[1001]
+        )
+
+        assert resp == expected_resp
 
 
 class TestFetchRedirects:

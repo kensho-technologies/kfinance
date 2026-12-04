@@ -1,5 +1,8 @@
 # Changelog
 
+## v13.5.0
+- Add revenue source tools: GetRevenueSourcesFromIdentifiers and GetSecuritiesFromRevenueSourceIds.
+
 ## v13.4.1
  - Cleaned up the list of permissions, including PremiumFinancialsPermission.
 
