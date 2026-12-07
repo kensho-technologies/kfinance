@@ -1,5 +1,8 @@
 # Changelog
 
+## v13.6.0
+- Limit every tool's `identifiers` argument to 50 identifiers per call (10 for `get_visible_alpha_segments_from_identifiers`). The limit is in each tool's schema (`maxItems`), and a call over it fails argument validation before any request is made. The Visible Alpha and SNL endpoints already rejected larger requests; other tools previously accepted up to 100, the API's identifier-resolution limit.
+
 ## v13.5.0
 - Added "sources" to financial statement response which links to CapitalIQ UI.
 
