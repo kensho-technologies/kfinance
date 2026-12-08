@@ -1,10 +1,9 @@
 from datetime import date
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from strenum import StrEnum
 
-from kfinance.client.models.type_aliases import Source
 from kfinance.domains.line_items.line_item_models import BasePeriodsResp, LineItem
 
 
@@ -30,7 +29,6 @@ def normalize_statement_type(v: Any) -> Any:
 class Statement(BaseModel):
     name: str
     line_items: list[LineItem]
-    sources: list[Source] = Field(default_factory=list)
 
 
 class StatementPeriodData(BaseModel):
