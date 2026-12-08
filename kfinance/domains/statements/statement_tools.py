@@ -85,7 +85,7 @@ class GetFinancialStatementFromIdentifiers(KfinanceTool):
         - To filter by time, use either absolute time (start_year, end_year, start_quarter, end_quarter) OR relative time (num_periods, num_periods_back)—but not both.
         - Set calendar_type based on how the query references the time period—use "fiscal" for fiscal year references and "calendar" for calendar year references.
         - When calendar_type=None, it defaults to 'fiscal'.
-        - If a source is returned with the line items, it indicates the origin of the data for verification and traceability. Link to the source whenever possible.
+        - Hyperlink each line item in a statement to the source url for easy reference. 
         - Exception: with multiple identifiers and absolute time, calendar_type=None defaults to 'calendar' for cross-company comparability; calendar_type='fiscal' returns fiscal data but should not be compared across companies since fiscal years have different end dates.
 
         Examples:
