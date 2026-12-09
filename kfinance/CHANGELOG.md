@@ -1,7 +1,10 @@
 # Changelog
 
+## v13.5.0
+- Added "sources" to financial statement response which links to CapitalIQ UI.
+
 ## v13.4.1
- - Cleaned up the list of permissions, including PremiumFinancialsPermission.
+- Cleaned up the list of permissions, including PremiumFinancialsPermission.
 
 ## v13.4.0
 - Add ownership tools: `get_owners_from_identifiers`, `get_holdings_from_identifiers`, and `get_insider_activity_from_identifiers`.
