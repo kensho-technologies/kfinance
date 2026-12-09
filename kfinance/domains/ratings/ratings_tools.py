@@ -1,17 +1,19 @@
 import json
 from textwrap import dedent
-from typing import Any, Type
+from typing import Any, Callable, Type
 
 import httpx2
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_serializer
 
 from kfinance.client.permission_models import Permission
+from kfinance.domains.companies.company_models import prefix_company_id
 from kfinance.domains.ratings.id_resolution import resolve_entities
 from kfinance.domains.ratings.ratings_models import (
     EntityInfo,
     EntityInfoWithResult,
     IssuerRatings,
     IssuerRatingsResp,
+    NameResolution,
     SecurityRatings,
     SecurityRatingsResp,
 )
@@ -27,9 +29,27 @@ class GetIssuerRatingsFromIdentifiersArgs(ToolArgsWithIdentifiers):
 
 
 class GetIssuerRatingsFromIdentifiersResp(ToolRespWithErrors):
-    """Response for issuer ratings using EntityInfo instead of IdentificationTripleWithCompanyInfo."""
+    """Response for issuer ratings using EntityInfo instead of IdentificationTripleWithCompanyInfo.
+
+    `resolution` (how a name was resolved: not rated, ambiguous, or its alternatives) and `notes`
+    are only included when they have content, so other responses look as they did before.
+    """
 
     results: dict[str, EntityInfoWithResult]
+    resolution: dict[str, NameResolution] = Field(default_factory=dict)
+    notes: list[str] = Field(default_factory=list)
+
+    @model_serializer(mode="wrap")
+    def serialize_model(self, handler: Callable) -> dict[str, Any]:
+        """Leave out empty resolution and notes; errors last and only when there is one."""
+        data = handler(self)
+        errors = data.pop("errors")
+        for field in ("resolution", "notes"):
+            if not data[field]:
+                data.pop(field)
+        if errors:
+            data["errors"] = errors
+        return data
 
     @classmethod
     def create(
@@ -37,6 +57,7 @@ class GetIssuerRatingsFromIdentifiersResp(ToolRespWithErrors):
         identifier_results: dict[str, IssuerRatings],
         identifier_info: dict[str, EntityInfo],
         errors: list[str],
+        resolution: dict[str, NameResolution] | None = None,
     ) -> "GetIssuerRatingsFromIdentifiersResp":
         """Factory method to create response by combining ratings with entity info."""
         combined_results: dict[str, EntityInfoWithResult] = {}
@@ -51,7 +72,32 @@ class GetIssuerRatingsFromIdentifiersResp(ToolRespWithErrors):
                 country=entity_info.country,
             )
 
-        return cls(results=combined_results, errors=errors)
+        resolution = resolution or {}
+        notes = [
+            note
+            for name_resolution in resolution.values()
+            if (note := _shared_name_note(name_resolution))
+        ]
+        return cls(results=combined_results, resolution=resolution, notes=notes, errors=errors)
+
+
+def _shared_name_note(name_resolution: NameResolution) -> str | None:
+    """When two or more alternatives share a name, tell the LLM to ask which one and use C_ ids."""
+    groups: dict[str, list] = {}
+    for alternative in name_resolution.alternatives:
+        key = " ".join(alternative.company_name.split()).casefold()
+        groups.setdefault(key, []).append(alternative)
+    shared = next((group for group in groups.values() if len(group) > 1), None)
+    if shared is None:
+        return None
+    example = shared[1]
+    place = ", ".join(p for p in (example.city, example.state) if p)
+    return (
+        f"More than one company is named '{example.company_name}'. Ask the user which one they mean, "
+        "then use its C_ id from alternatives as the identifier from now on, e.g. "
+        f'identifiers=["{prefix_company_id(example.company_id)}"]'
+        + (f" for the one in {place}." if place else ".")
+    )
 
 
 class GetSecurityRatingsFromIdentifiersArgs(BaseModel):
@@ -106,6 +152,10 @@ class GetIssuerRatingsFromIdentifiers(KfinanceTool):
         - Works with both corporate entities (e.g., "AAPL", "Microsoft") and sovereign entities (e.g., "USA", "DEU").
         - Returns the latest rating along with full rating history for each entity.
         - Includes outlook (Stable, Positive, Negative) and credit watch information when available.
+        - A company name that matches no rated entity confidently, or several, comes back in `resolution`
+          with a status, a message and `alternatives` (C_ ids, usable as identifiers, and `rating_level`).
+          `rating_level` "securities_only" means S&P rates only that company's securities, so this tool
+          has no ratings for it.
 
         Examples:
         Query: "What are the credit ratings for Apple?"
@@ -205,6 +255,7 @@ async def get_issuer_ratings_from_identifiers(
             identifier_results={},
             identifier_info={},
             errors=errors,
+            resolution=entity_resp.resolution,
         )
 
     entity_ids = [
@@ -249,6 +300,7 @@ async def get_issuer_ratings_from_identifiers(
         identifier_results=identifier_results,
         identifier_info=entity_resp.identifiers_resolved,
         errors=errors,
+        resolution=entity_resp.resolution,
     )
 
 

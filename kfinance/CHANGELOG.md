@@ -1,5 +1,8 @@
 # Changelog
 
+## v13.6.0
+- `get_issuer_ratings_from_identifiers` passes on the server's `resolution` for company names (a status, a message, and alternatives with `C_` ids and `rating_level`), and adds a note to use `C_` ids when several companies share a name.
+
 ## v13.5.0
 - Added "sources" to financial statement response which links to CapitalIQ UI.
 

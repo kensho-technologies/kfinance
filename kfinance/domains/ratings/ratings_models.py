@@ -1,7 +1,9 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
+
+from kfinance.domains.companies.company_models import CompanyIdAndName
 
 
 class EntityInfo(BaseModel):
@@ -21,11 +23,44 @@ class EntityInfo(BaseModel):
     country: str | None
 
 
+# How S&P rates a company. issuer: the company itself is rated, so the issuer ratings tool has its
+# ratings (its securities may be rated too); securities_only: only its securities are rated, so the
+# issuer ratings tool has none; none: no S&P rating.
+RatingLevel = Literal["issuer", "securities_only", "none"]
+IdentifierStatus = Literal[
+    "answer", "no_confident_rated_match", "no_rated_match", "multiple_rated_matches"
+]
+
+
+class RatingsAlternative(CompanyIdAndName):
+    """A company a ratings name could mean, from LFA's ratings or companies index.
+
+    company_id serializes as C_<id>, which the ratings tools accept as an identifier.
+    """
+
+    rating_level: RatingLevel
+    city: str | None = None
+    state: str | None = None
+    # ISO alpha-3
+    country: str | None = None
+    parent: str | None = None
+
+
+class NameResolution(BaseModel):
+    """How the server resolved a ratings name through its "not rated" decision."""
+
+    identifier_status: IdentifierStatus
+    message: str | None = None
+    alternatives: list[RatingsAlternative] = Field(default_factory=list)
+
+
 class EntityIdResp(BaseModel):
     """A response from the resolve_entities endpoint (POST /ratings/resolve_entities).
 
     For easier handling within tools, we split the api response into
     identifiers_resolved (successful resolution) and errors (resolution failed).
+    resolution (empty from servers without the "not rated" decision) says how a name was
+    resolved when that adds to the result: not rated, ambiguous, or the alternatives.
     """
 
     identifiers_resolved: dict[str, EntityInfo] = Field(
@@ -35,6 +70,7 @@ class EntityIdResp(BaseModel):
     errors: dict[str, str] = Field(
         description="A mapping of all identifiers that could not be resolved."
     )
+    resolution: dict[str, NameResolution] = Field(default_factory=dict)
 
     @model_validator(mode="before")
     @classmethod
@@ -63,7 +99,9 @@ class EntityIdResp(BaseModel):
         """
         # Separate successful and failed resolutions for kfinance api responses
         if isinstance(data, dict) and "data" in data:
-            output: dict[str, dict] = dict(identifiers_resolved=dict(), errors=dict())
+            output: dict[str, dict] = dict(
+                identifiers_resolved=dict(), errors=dict(), resolution=data.get("resolution") or {}
+            )
 
             for key, val in data["data"].items():
                 if "error" in val:
