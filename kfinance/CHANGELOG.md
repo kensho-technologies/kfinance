@@ -2,7 +2,7 @@
 
 ## v13.6.0
 - Limit every tool's `identifiers` argument to 50 identifiers per call (10 for `get_visible_alpha_segments_from_identifiers`). The limit is in each tool's schema (`maxItems`), and a call over it fails argument validation before any request is made. The Visible Alpha and SNL endpoints already rejected larger requests. Other tools previously accepted up to 100, the API's identifier-resolution limit, and now share the same default of 50.
-- Limit `transaction_ids` of `get_mergers_info_from_transaction_ids` and `security_identifiers` of `get_security_ratings_from_identifiers` to 100, matching their endpoints. Limit the `owner_company_identifiers` and `held_company_identifiers` filters of the ownership tools to 50, so that with `identifiers` they stay within the 100-identifier resolution limit.
+- Limit `transaction_ids` of `get_mergers_info_from_transaction_ids` and `security_identifiers` of `get_security_ratings_from_identifiers` to 100, matching their endpoints. Limit `get_owners_from_identifiers` and `get_holdings_from_identifiers` to 50 `identifiers` and 50 filter companies (`owner_company_identifiers`, `held_company_identifiers`), half each of the 100-identifier resolution call they share.
 - Limit `person_ids` of `get_professionals_from_person_ids` to 50 and `transaction_ids` of `get_rounds_of_funding_info_from_transaction_ids` to 10. Each id costs its own requests (for a funding round: the round, the target's advisors, and one per investor), so the limits bound how many API requests one call makes.
 
 ## v13.5.0
