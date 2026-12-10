@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 import httpx2
+from pydantic import ValidationError
 import pytest
 
 from kfinance.domains.ratings.ratings_models import (
@@ -12,7 +13,9 @@ from kfinance.domains.ratings.ratings_models import (
     SecurityRatings,
 )
 from kfinance.domains.ratings.ratings_tools import (
+    RATINGS_MAX_SECURITY_IDENTIFIERS,
     GetIssuerRatingsFromIdentifiersResp,
+    GetSecurityRatingsFromIdentifiersArgs,
     GetSecurityRatingsFromIdentifiersResp,
     fetch_issuer_ratings_from_identifiers,
     fetch_security_ratings_from_identifiers,
@@ -372,3 +375,18 @@ class TestRatings:
         )
 
         assert resp == expected_resp
+
+
+class TestGetSecurityRatingsFromIdentifiersArgs:
+    def test_accepts_the_security_identifier_limit(self) -> None:
+        security_identifiers = [f"S{i}" for i in range(RATINGS_MAX_SECURITY_IDENTIFIERS)]
+        args = GetSecurityRatingsFromIdentifiersArgs(security_identifiers=security_identifiers)
+        assert args.security_identifiers == security_identifiers
+
+    def test_rejects_more_than_the_security_identifier_limit(self) -> None:
+        with pytest.raises(
+            ValidationError, match=f"at most {RATINGS_MAX_SECURITY_IDENTIFIERS} items"
+        ):
+            GetSecurityRatingsFromIdentifiersArgs(
+                security_identifiers=[f"S{i}" for i in range(RATINGS_MAX_SECURITY_IDENTIFIERS + 1)]
+            )

@@ -22,6 +22,10 @@ from kfinance.integrations.tool_calling.tool_calling_models import (
 )
 
 
+# The most securities `/ratings/security_ratings/` accepts in one request.
+RATINGS_MAX_SECURITY_IDENTIFIERS = 100
+
+
 class GetIssuerRatingsFromIdentifiersArgs(ToolArgsWithIdentifiers):
     pass
 
@@ -57,6 +61,7 @@ class GetIssuerRatingsFromIdentifiersResp(ToolRespWithErrors):
 class GetSecurityRatingsFromIdentifiersArgs(BaseModel):
     security_identifiers: list[str] = Field(
         min_length=1,
+        max_length=RATINGS_MAX_SECURITY_IDENTIFIERS,
         description="The security identifiers, which can be a list of ISINs, CUSIPs, CINS, or CIQ security_ids",
     )
 

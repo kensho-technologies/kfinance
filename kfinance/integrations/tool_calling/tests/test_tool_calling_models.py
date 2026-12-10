@@ -3,6 +3,7 @@ import contextlib
 from contextlib import nullcontext as does_not_raise
 from dataclasses import dataclass
 from datetime import datetime
+import json
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
@@ -19,13 +20,19 @@ from kfinance.domains.companies.company_tools import (
     GetInfoFromIdentifiers,
     GetInfoFromIdentifiersResp,
 )
+from kfinance.domains.line_items.line_item_tools_snl import (
+    GetSnlBankRegFinancialLineItemFromIdentifiers,
+)
 from kfinance.domains.relationships.relationship_models import RelationshipType
 from kfinance.domains.relationships.relationship_tools import (
     GetRelationshipFromIdentifiers,
     GetRelationshipFromIdentifiersArgs,
 )
+from kfinance.integrations.tool_calling.all_tools import ALL_TOOLS
 from kfinance.integrations.tool_calling.tool_calling_models import (
+    DEFAULT_MAX_IDENTIFIERS,
     IdentifierInfoWithResult,
+    KfinanceTool,
     ToolArgsWithIdentifiers,
     ToolRespWithIdInfoAndErrors,
     ValidQuarter,
@@ -56,6 +63,39 @@ class TestIdentifiersCoercion:
         # But an empty list should still fail.
         with pytest.raises(ValidationError):
             ToolArgsWithIdentifiers.model_validate({"identifiers": "[]"})
+
+
+# ponytail: the SNL tool is listed explicitly until it is registered in ALL_TOOLS.
+TOOLS_WITH_IDENTIFIERS = [
+    tool_cls
+    for tool_cls in [*ALL_TOOLS, GetSnlBankRegFinancialLineItemFromIdentifiers]
+    if "identifiers" in tool_cls.model_fields["args_schema"].default.model_fields
+]
+
+
+class TestIdentifiersLimit:
+    def test_accepts_the_default_maximum(self) -> None:
+        identifiers = [f"C_{i}" for i in range(DEFAULT_MAX_IDENTIFIERS)]
+        args = ToolArgsWithIdentifiers.model_validate({"identifiers": identifiers})
+        assert args.identifiers == identifiers
+
+    def test_rejects_more_than_the_default_maximum(self) -> None:
+        identifiers = [f"C_{i}" for i in range(DEFAULT_MAX_IDENTIFIERS + 1)]
+        with pytest.raises(ValidationError, match=f"at most {DEFAULT_MAX_IDENTIFIERS} items"):
+            ToolArgsWithIdentifiers.model_validate({"identifiers": identifiers})
+
+    def test_limit_applies_after_stringified_list_coercion(self) -> None:
+        identifiers = json.dumps([f"C_{i}" for i in range(DEFAULT_MAX_IDENTIFIERS + 1)])
+        with pytest.raises(ValidationError, match=f"at most {DEFAULT_MAX_IDENTIFIERS} items"):
+            ToolArgsWithIdentifiers.model_validate({"identifiers": identifiers})
+
+    @pytest.mark.parametrize("tool_cls", TOOLS_WITH_IDENTIFIERS, ids=lambda t: t.__name__)
+    def test_every_tool_schema_limits_identifiers(self, tool_cls: type[KfinanceTool]) -> None:
+        """A tool that redefines `identifiers` must keep a limit no higher than the default."""
+        args_schema = tool_cls.model_fields["args_schema"].default
+        max_items = args_schema.model_json_schema()["properties"]["identifiers"].get("maxItems")
+        assert max_items is not None
+        assert max_items <= DEFAULT_MAX_IDENTIFIERS
 
 
 class TestGetEndpointsFromToolCallsWithGrounding:

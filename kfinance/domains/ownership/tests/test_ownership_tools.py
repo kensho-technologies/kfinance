@@ -34,6 +34,8 @@ from kfinance.domains.ownership.ownership_models import (
 )
 from kfinance.domains.ownership.ownership_tools import (
     FIRST_APPEARANCE_NOTE,
+    ID_RESOLUTION_MAX_IDENTIFIERS,
+    OWNERSHIP_MAX_IDENTIFIERS_PER_LIST,
     OWNERSHIP_PCT_OUT_OF_RANGE_NOTE,
     GetHoldingsFromIdentifiersArgs,
     GetInsiderActivityFromIdentifiersArgs,
@@ -1021,3 +1023,35 @@ class TestGetInsiderActivity:
 
         assert resp.identifier_results == {}
         assert len(resp.errors) == 1
+
+
+class TestOwnershipIdentifierLimits:
+    """Owners and holdings split the 100-identifier /ids lookup between identifiers and filters."""
+
+    @pytest.mark.parametrize(
+        "args_model, field",
+        [
+            pytest.param(GetOwnersFromIdentifiersArgs, "identifiers", id="owners identifiers"),
+            pytest.param(
+                GetOwnersFromIdentifiersArgs, "owner_company_identifiers", id="owners filter"
+            ),
+            pytest.param(GetHoldingsFromIdentifiersArgs, "identifiers", id="holdings identifiers"),
+            pytest.param(
+                GetHoldingsFromIdentifiersArgs, "held_company_identifiers", id="holdings filter"
+            ),
+        ],
+    )
+    def test_each_list_accepts_the_limit_and_rejects_more(
+        self, args_model: type, field: str
+    ) -> None:
+        at_limit = [f"C{i}" for i in range(OWNERSHIP_MAX_IDENTIFIERS_PER_LIST)]
+        arguments = {"identifiers": ["NVDA"], field: at_limit}
+        assert getattr(args_model.model_validate(arguments), field) == at_limit
+
+        with pytest.raises(
+            ValidationError, match=f"at most {OWNERSHIP_MAX_IDENTIFIERS_PER_LIST} items"
+        ):
+            args_model.model_validate({**arguments, field: [*at_limit, "ONE_MORE"]})
+
+    def test_both_lists_together_fit_one_id_resolution_call(self) -> None:
+        assert 2 * OWNERSHIP_MAX_IDENTIFIERS_PER_LIST <= ID_RESOLUTION_MAX_IDENTIFIERS

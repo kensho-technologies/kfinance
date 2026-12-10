@@ -1,6 +1,7 @@
 from datetime import date
 
 import httpx2
+from pydantic import ValidationError
 import pytest
 from respx import Router
 
@@ -14,7 +15,9 @@ from kfinance.domains.mergers_and_acquisitions.merger_and_acquisition_models imp
     MergersResp,
 )
 from kfinance.domains.mergers_and_acquisitions.merger_and_acquisition_tools import (
+    MERGERS_MAX_TRANSACTION_IDS,
     GetMergersFromIdentifiersResp,
+    GetMergersInfoFromTransactionIdsArgs,
     fetch_mergers_from_company_id,
     get_mergers_from_identifiers,
     get_mergers_info_from_transaction_ids,
@@ -235,3 +238,16 @@ class TestMergersAndAcquisitions:
         )
 
         assert ordered(resp) == ordered(expected_response)
+
+
+class TestGetMergersInfoFromTransactionIdsArgs:
+    def test_accepts_the_transaction_id_limit(self) -> None:
+        transaction_ids = list(range(MERGERS_MAX_TRANSACTION_IDS))
+        args = GetMergersInfoFromTransactionIdsArgs(transaction_ids=transaction_ids)
+        assert args.transaction_ids == transaction_ids
+
+    def test_rejects_more_than_the_transaction_id_limit(self) -> None:
+        with pytest.raises(ValidationError, match=f"at most {MERGERS_MAX_TRANSACTION_IDS} items"):
+            GetMergersInfoFromTransactionIdsArgs(
+                transaction_ids=list(range(MERGERS_MAX_TRANSACTION_IDS + 1))
+            )

@@ -1,4 +1,5 @@
 import httpx2
+from pydantic import ValidationError
 import pytest
 from respx import Router
 
@@ -13,7 +14,9 @@ from kfinance.domains.professionals.professionals_models import (
     Timeframe,
 )
 from kfinance.domains.professionals.professionals_tools import (
+    PROFESSIONALS_MAX_PERSON_IDS,
     GetProfessionalsFromIdentifiersResp,
+    GetProfessionalsFromPersonIdsArgs,
     fetch_professionals_company,
     fetch_professionals_person,
     get_professionals_from_identifiers,
@@ -486,3 +489,16 @@ class TestGetProfessionalsFromPersonIds:
         person = resp.results[str(SPGI_CEO_PERSON_ID)]
         ceo_role = person.roles[str(SPGI_COMPANY_ID)]["Chief Executive Officer"][0]
         assert ceo_role.compensation == {"2023": {"Annual Base Salary": 1000000.0}}
+
+
+class TestGetProfessionalsFromPersonIdsArgs:
+    def test_accepts_the_person_id_limit(self) -> None:
+        person_ids = list(range(PROFESSIONALS_MAX_PERSON_IDS))
+        args = GetProfessionalsFromPersonIdsArgs(person_ids=person_ids)
+        assert args.person_ids == person_ids
+
+    def test_rejects_more_than_the_person_id_limit(self) -> None:
+        with pytest.raises(ValidationError, match=f"at most {PROFESSIONALS_MAX_PERSON_IDS} items"):
+            GetProfessionalsFromPersonIdsArgs(
+                person_ids=list(range(PROFESSIONALS_MAX_PERSON_IDS + 1))
+            )

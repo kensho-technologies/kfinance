@@ -20,6 +20,10 @@ from kfinance.integrations.tool_calling.tool_calling_models import (
 )
 
 
+# The most transactions `/mergers/info` accepts in one request.
+MERGERS_MAX_TRANSACTION_IDS = 100
+
+
 class GetMergersFromIdentifiersArgs(ToolArgsWithIdentifiers):
     start_date: date | None = Field(
         description="The start date for merger date-range filtering. Use null for all mergers.",
@@ -84,7 +88,9 @@ class GetMergersFromIdentifiers(KfinanceTool):
 
 
 class GetMergersInfoFromTransactionIdsArgs(BaseModel):
-    transaction_ids: list[int] = Field(description="The IDs of the transactions.")
+    transaction_ids: list[int] = Field(
+        max_length=MERGERS_MAX_TRANSACTION_IDS, description="The IDs of the transactions."
+    )
     include_advisors: bool = Field(
         default=False, description="Whether to include advisors for participants in the response"
     )
