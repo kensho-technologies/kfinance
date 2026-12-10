@@ -34,6 +34,7 @@ from kfinance.domains.ownership.ownership_models import (
 )
 from kfinance.domains.ownership.ownership_tools import (
     FIRST_APPEARANCE_NOTE,
+    OWNERSHIP_MAX_FILTER_COMPANY_IDENTIFIERS,
     OWNERSHIP_PCT_OUT_OF_RANGE_NOTE,
     GetHoldingsFromIdentifiersArgs,
     GetInsiderActivityFromIdentifiersArgs,
@@ -1021,3 +1022,31 @@ class TestGetInsiderActivity:
 
         assert resp.identifier_results == {}
         assert len(resp.errors) == 1
+
+
+class TestFilterCompanyIdentifierLimits:
+    @pytest.mark.parametrize(
+        "args_model, field",
+        [
+            pytest.param(GetOwnersFromIdentifiersArgs, "owner_company_identifiers", id="owners"),
+            pytest.param(GetHoldingsFromIdentifiersArgs, "held_company_identifiers", id="holdings"),
+        ],
+    )
+    def test_rejects_more_than_the_limit(self, args_model: type, field: str) -> None:
+        companies = [f"C{i}" for i in range(OWNERSHIP_MAX_FILTER_COMPANY_IDENTIFIERS + 1)]
+        with pytest.raises(
+            ValidationError, match=f"at most {OWNERSHIP_MAX_FILTER_COMPANY_IDENTIFIERS} items"
+        ):
+            args_model.model_validate({"identifiers": ["NVDA"], field: companies})
+
+    @pytest.mark.parametrize(
+        "args_model, field",
+        [
+            pytest.param(GetOwnersFromIdentifiersArgs, "owner_company_identifiers", id="owners"),
+            pytest.param(GetHoldingsFromIdentifiersArgs, "held_company_identifiers", id="holdings"),
+        ],
+    )
+    def test_accepts_the_limit(self, args_model: type, field: str) -> None:
+        companies = [f"C{i}" for i in range(OWNERSHIP_MAX_FILTER_COMPANY_IDENTIFIERS)]
+        args = args_model.model_validate({"identifiers": ["NVDA"], field: companies})
+        assert getattr(args, field) == companies

@@ -38,6 +38,7 @@ from kfinance.domains.ownership.ownership_models import (
     sum_by_owner_type_category,
 )
 from kfinance.integrations.tool_calling.tool_calling_models import (
+    DEFAULT_MAX_IDENTIFIERS,
     KfinanceTool,
     ToolArgsWithIdentifiers,
     ToolRespWithIdInfoAndErrors,
@@ -161,6 +162,11 @@ def summary_out_of_range(summary: OwnersSummary) -> bool:
     )
 
 
+# Filter company identifiers are resolved in the same /ids call as `identifiers`, which accepts at
+# most 100. Capping both at DEFAULT_MAX_IDENTIFIERS keeps the combined lookup within that.
+OWNERSHIP_MAX_FILTER_COMPANY_IDENTIFIERS = DEFAULT_MAX_IDENTIFIERS
+
+
 @dataclass
 class ResolvedIdentifiers:
     """The identifiers of a tool call resolved together with its filter identifiers.
@@ -245,6 +251,7 @@ class GetOwnersFromIdentifiersArgs(ToolArgsWithIdentifiers):
     owner_company_identifiers: list[str] | None = Field(
         default=None,
         min_length=1,
+        max_length=OWNERSHIP_MAX_FILTER_COMPANY_IDENTIFIERS,
         description="Only return these owner companies, as tickers, names or company_ids.",
     )
     owner_person_ids: list[int] | None = Field(
@@ -354,6 +361,7 @@ class GetHoldingsFromIdentifiersArgs(ToolArgsWithIdentifiers):
     held_company_identifiers: list[str] | None = Field(
         default=None,
         min_length=1,
+        max_length=OWNERSHIP_MAX_FILTER_COMPANY_IDENTIFIERS,
         description="Only return holdings of these companies, as tickers, names or company_ids.",
     )
     min_pct_portfolio: float | None = Field(
