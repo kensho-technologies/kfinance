@@ -148,8 +148,9 @@ class ToolArgsWithIdentifier(BaseModel):
     )
 
 
-# The most identifiers a tool call accepts unless its args model lowers the limit. Most API
-# endpoints accept at most 50 companies per request.
+# The most identifiers a tool call accepts unless its args model lowers the limit. 50 is the
+# limit of the Visible Alpha and SNL endpoints; other endpoints accept more, but every tool
+# shares one default.
 DEFAULT_MAX_IDENTIFIERS = 50
 
 # Shared by every `identifiers` field, including ones that redefine it to lower the limit.
