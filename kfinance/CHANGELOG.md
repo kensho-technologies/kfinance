@@ -1,5 +1,8 @@
 # Changelog
 
+## v13.6.1
+- `estimate_search` for the VA estimates call and the VA surprise call isn't optional, so it shouldn't be an optional field in the tool.
+
 ## v13.6.0
 - Limit every tool's `identifiers` argument to 50 identifiers per call (10 for `get_visible_alpha_segments_from_identifiers`). The limit is in each tool's schema (`maxItems`), and a call over it fails argument validation before any request is made. The Visible Alpha and SNL endpoints already rejected larger requests. Other tools previously accepted up to 100, the API's identifier-resolution limit, and now share the same default of 50.
 - Limit `transaction_ids` of `get_mergers_info_from_transaction_ids` and `security_identifiers` of `get_security_ratings_from_identifiers` to 100, matching their endpoints. Limit `get_owners_from_identifiers` and `get_holdings_from_identifiers` to 50 `identifiers` and 50 filter companies (`owner_company_identifiers`, `held_company_identifiers`), half each of the 100-identifier resolution call they share.

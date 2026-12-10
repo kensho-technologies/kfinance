@@ -52,8 +52,7 @@ class GetVisibleAlphaEstimatesFromIdentifiersArgs(BaseEstimatesFromIdentifiersAr
         default=None,
         description="Ending quarter (1-4). Used when period_type is semi-annual or quarterly.",
     )
-    estimate_search: str | None = Field(
-        default=None,
+    estimate_search: str = Field(
         description="The financial metric, business measure, or quantitative data point to retrieve. Use descriptive natural language. Preserve the specificity of what the user asked for; keep any product, model, series, segment, or region qualifiers they named rather than generalizing to a broader metric. When the user names several distinct items, make a separate call per item using its specific name.",
     )
     calendar_type: CalendarType | None = Field(
