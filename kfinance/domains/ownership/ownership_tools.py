@@ -162,9 +162,10 @@ def summary_out_of_range(summary: OwnersSummary) -> bool:
     )
 
 
-# Filter company identifiers are resolved in the same /ids call as `identifiers`, which accepts at
-# most 100. Capping both at DEFAULT_MAX_IDENTIFIERS keeps the combined lookup within that.
-OWNERSHIP_MAX_FILTER_COMPANY_IDENTIFIERS = DEFAULT_MAX_IDENTIFIERS
+# Filter company identifiers are resolved in the same /ids call as `identifiers`, so the two
+# together must stay within that call's limit.
+ID_RESOLUTION_MAX_IDENTIFIERS = 100
+OWNERSHIP_MAX_FILTER_COMPANY_IDENTIFIERS = ID_RESOLUTION_MAX_IDENTIFIERS - DEFAULT_MAX_IDENTIFIERS
 
 
 @dataclass
