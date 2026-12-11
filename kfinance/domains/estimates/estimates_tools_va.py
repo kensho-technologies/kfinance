@@ -96,6 +96,7 @@ class GetVisibleAlphaConsensusEstimatesFromIdentifiers(KfinanceTool):
     async def _arun(
         self,
         identifiers: list[str],
+        estimate_search: str,
         period_type: EstimatePeriodType | None = None,
         start_year: int | None = None,
         end_year: int | None = None,
@@ -103,7 +104,6 @@ class GetVisibleAlphaConsensusEstimatesFromIdentifiers(KfinanceTool):
         end_quarter: Literal["1", "2", "3", "4"] | None = None,
         num_periods_forward: int | None = None,
         num_periods_backward: int | None = None,
-        estimate_search: str | None = None,
         calendar_type: CalendarType | None = None,
         currency: str | None = None,
     ) -> GetVaEstimatesFromIdentifiersResp:
@@ -126,6 +126,7 @@ class GetVisibleAlphaConsensusEstimatesFromIdentifiers(KfinanceTool):
 
 async def fetch_visible_alpha_estimates_from_company_ids(
     company_ids: list[int],
+    estimate_search: str,
     httpx_client: httpx2.AsyncClient,
     period_type: EstimatePeriodType | None = None,
     start_year: int | None = None,
@@ -134,7 +135,6 @@ async def fetch_visible_alpha_estimates_from_company_ids(
     end_quarter: Literal[1, 2, 3, 4] | None = None,
     num_periods_forward: int | None = None,
     num_periods_backward: int | None = None,
-    estimate_search: str | None = None,
     calendar_type: CalendarType | None = None,
     currency: str | None = None,
 ) -> PostResponseWithLineItemMetadata[VisibleAlphaEstimates]:
@@ -173,6 +173,7 @@ async def fetch_visible_alpha_estimates_from_company_ids(
 
 async def get_visible_alpha_estimates_from_identifiers(
     identifiers: list[str],
+    estimate_search: str,
     httpx_client: httpx2.AsyncClient,
     period_type: EstimatePeriodType | None = None,
     start_year: int | None = None,
@@ -181,7 +182,6 @@ async def get_visible_alpha_estimates_from_identifiers(
     end_quarter: Literal[1, 2, 3, 4] | None = None,
     num_periods_forward: int | None = None,
     num_periods_backward: int | None = None,
-    estimate_search: str | None = None,
     calendar_type: CalendarType | None = None,
     currency: str | None = None,
 ) -> GetVaEstimatesFromIdentifiersResp:
