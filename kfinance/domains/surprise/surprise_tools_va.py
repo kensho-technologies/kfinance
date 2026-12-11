@@ -140,6 +140,7 @@ async def fetch_visible_alpha_surprises_from_company_ids(
     """Fetch surprises for a list of company IDs using Visible Alpha as the data source."""
     payload: dict[str, Any] = {
         "company_ids": company_ids,
+        "estimate_search": estimate_search,
     }
 
     if period_type is not None:
@@ -154,8 +155,6 @@ async def fetch_visible_alpha_surprises_from_company_ids(
         payload["end_quarter"] = end_quarter
     if num_periods_backward is not None:
         payload["num_periods_backward"] = num_periods_backward
-    if estimate_search is not None:
-        payload["estimate_search"] = estimate_search
     if calendar_type is not None:
         payload["calendar_type"] = calendar_type.value
 
