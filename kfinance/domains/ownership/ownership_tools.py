@@ -38,6 +38,7 @@ from kfinance.domains.ownership.ownership_models import (
     sum_by_owner_type_category,
 )
 from kfinance.integrations.tool_calling.tool_calling_models import (
+    IDENTIFIERS_DESCRIPTION,
     KfinanceTool,
     ToolArgsWithIdentifiers,
     ToolRespWithIdInfoAndErrors,
@@ -161,6 +162,23 @@ def summary_out_of_range(summary: OwnersSummary) -> bool:
     )
 
 
+# The owners and holdings tools resolve their filter company identifiers in the same /ids call as
+# `identifiers`, which accepts at most 100. They give each list half, so the combined lookup fits
+# whatever DEFAULT_MAX_IDENTIFIERS is.
+ID_RESOLUTION_MAX_IDENTIFIERS = 100
+OWNERSHIP_MAX_IDENTIFIERS_PER_LIST = ID_RESOLUTION_MAX_IDENTIFIERS // 2
+
+
+class ToolArgsWithIdentifiersAndFilterCompanies(ToolArgsWithIdentifiers):
+    """Args whose filter company identifiers are resolved in one /ids call with `identifiers`."""
+
+    identifiers: list[str] = Field(
+        min_length=1,
+        max_length=OWNERSHIP_MAX_IDENTIFIERS_PER_LIST,
+        description=IDENTIFIERS_DESCRIPTION,
+    )
+
+
 @dataclass
 class ResolvedIdentifiers:
     """The identifiers of a tool call resolved together with its filter identifiers.
@@ -232,7 +250,7 @@ def add_unique_error(errors: dict[str, list[str]], identifier: str, error: str) 
         errors[identifier].append(error)
 
 
-class GetOwnersFromIdentifiersArgs(ToolArgsWithIdentifiers):
+class GetOwnersFromIdentifiersArgs(ToolArgsWithIdentifiersAndFilterCompanies):
     owner_type: OwnerTypeCategory = Field(
         default=OwnerTypeCategory.all,
         description="Only return owners of this type: 'institutions' (asset managers, banks, hedge funds, VC/PE, sovereign wealth funds), 'individuals', 'corporations', 'other' (foundations, ESOPs, state-owned), or 'all'. Requires funds_view='exclude_funds'.",
@@ -245,6 +263,7 @@ class GetOwnersFromIdentifiersArgs(ToolArgsWithIdentifiers):
     owner_company_identifiers: list[str] | None = Field(
         default=None,
         min_length=1,
+        max_length=OWNERSHIP_MAX_IDENTIFIERS_PER_LIST,
         description="Only return these owner companies, as tickers, names or company_ids.",
     )
     owner_person_ids: list[int] | None = Field(
@@ -346,7 +365,7 @@ class GetOwnersFromIdentifiers(KfinanceTool):
         )
 
 
-class GetHoldingsFromIdentifiersArgs(ToolArgsWithIdentifiers):
+class GetHoldingsFromIdentifiersArgs(ToolArgsWithIdentifiersAndFilterCompanies):
     held_company_type: HeldCompanyTypeCategory = Field(
         default=HeldCompanyTypeCategory.all,
         description="'public_companies', 'private_companies', 'funds', 'investment_firms', 'other', or 'all'.",
@@ -354,6 +373,7 @@ class GetHoldingsFromIdentifiersArgs(ToolArgsWithIdentifiers):
     held_company_identifiers: list[str] | None = Field(
         default=None,
         min_length=1,
+        max_length=OWNERSHIP_MAX_IDENTIFIERS_PER_LIST,
         description="Only return holdings of these companies, as tickers, names or company_ids.",
     )
     min_pct_portfolio: float | None = Field(

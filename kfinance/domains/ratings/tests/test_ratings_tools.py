@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 import httpx2
+from pydantic import ValidationError
 import pytest
 
 from kfinance.domains.ratings.ratings_models import (
@@ -15,10 +16,12 @@ from kfinance.domains.ratings.ratings_models import (
     SecurityRatings,
 )
 from kfinance.domains.ratings.ratings_tools import (
+    RATINGS_MAX_IDS,
     GetIssuerRatingsFromIdentifiersResp,
     GetRevenueSourcesFromIdentifiersResp,
     GetSecuritiesFromRevenueSourceIdsArgs,
     GetSecuritiesFromRevenueSourceIdsResp,
+    GetSecurityRatingsFromIdentifiersArgs,
     GetSecurityRatingsFromIdentifiersResp,
     fetch_issuer_ratings_from_identifiers,
     fetch_revenue_sources_from_identifiers,
@@ -559,3 +562,29 @@ class TestRevenueSources:
         """
         args = GetSecuritiesFromRevenueSourceIdsArgs(revenue_source_ids=revenue_source_ids)
         assert args.revenue_source_ids == [1001]
+
+
+class TestGetSecurityRatingsFromIdentifiersArgs:
+    def test_accepts_the_security_identifier_limit(self) -> None:
+        security_identifiers = [f"S{i}" for i in range(RATINGS_MAX_IDS)]
+        args = GetSecurityRatingsFromIdentifiersArgs(security_identifiers=security_identifiers)
+        assert args.security_identifiers == security_identifiers
+
+    def test_rejects_more_than_the_security_identifier_limit(self) -> None:
+        with pytest.raises(ValidationError, match=f"at most {RATINGS_MAX_IDS} items"):
+            GetSecurityRatingsFromIdentifiersArgs(
+                security_identifiers=[f"S{i}" for i in range(RATINGS_MAX_IDS + 1)]
+            )
+
+
+class TestGetSecuritiesFromRevenueSourceIdsArgs:
+    def test_accepts_the_revenue_source_id_limit(self) -> None:
+        revenue_source_ids = list(range(RATINGS_MAX_IDS))
+        args = GetSecuritiesFromRevenueSourceIdsArgs(revenue_source_ids=revenue_source_ids)
+        assert args.revenue_source_ids == revenue_source_ids
+
+    def test_rejects_more_than_the_revenue_source_id_limit(self) -> None:
+        with pytest.raises(ValidationError, match=f"at most {RATINGS_MAX_IDS} items"):
+            GetSecuritiesFromRevenueSourceIdsArgs(
+                revenue_source_ids=list(range(RATINGS_MAX_IDS + 1))
+            )

@@ -147,9 +147,16 @@ class GetRoundsOfFundingFromIdentifiers(KfinanceTool):
         )
 
 
+# Each transaction takes a request for the round, one for the target's advisors, and one per
+# investor for that investor's advisors, so cap how many one call fans out to.
+ROUNDS_OF_FUNDING_MAX_TRANSACTION_IDS = 10
+
+
 class GetRoundsOfFundingInfoFromTransactionIdsArgs(BaseModel):
     transaction_ids: list[int] = Field(
-        description="List of transaction IDs for rounds of funding.", min_length=1
+        description="List of transaction IDs for rounds of funding.",
+        min_length=1,
+        max_length=ROUNDS_OF_FUNDING_MAX_TRANSACTION_IDS,
     )
 
 
@@ -193,10 +200,10 @@ def merge_round_of_info_reponses_with_advisors_responses(
 
 class GetRoundsOfFundingInfoFromTransactionIds(KfinanceTool):
     name: str = "get_rounds_of_funding_info_from_transaction_ids"
-    description: str = dedent("""
+    description: str = dedent(f"""
         Returns DETAILED transaction data. STEP 2 of the two-step workflow—call after get_rounds_of_funding_from_identifiers.
 
-        Pass transaction_ids from STEP 1. Default: pass ALL IDs (efficient), then filter results. Only pass specific IDs if question names exact rounds (e.g., "Series A").
+        Pass transaction_ids from STEP 1, up to {ROUNDS_OF_FUNDING_MAX_TRANSACTION_IDS} per call; split longer lists across calls. Default: fetch all IDs (in batches of up to {ROUNDS_OF_FUNDING_MAX_TRANSACTION_IDS}), then filter results. Only pass specific IDs if question names exact rounds (e.g., "Series A").
 
         Provides: advisors (legal, financial), board seats, governance rights, liquidation preferences/multiples, security terms (anti-dilution, participation caps, redemption), exact valuations (pre/post-money), use of proceeds, investor contribution amounts, transaction specifics (upsizing, textual notes), fees.
 

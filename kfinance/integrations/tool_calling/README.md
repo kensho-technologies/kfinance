@@ -36,3 +36,7 @@ work.
 default of arguments in the `_run` function.
 - If your tool takes an `identifier` as its first argument, subclass `ToolArgsWithIdentifier` to 
 ensure that the description of the identifier remains consistent across tools.
+- If your tool takes a list of `identifiers`, subclass `ToolArgsWithIdentifiers`, which caps a call at
+`DEFAULT_MAX_IDENTIFIERS` (50). If the endpoint accepts fewer companies per request, redefine
+`identifiers` with a lower `max_length` and `IDENTIFIERS_DESCRIPTION` (see
+`GetVisibleAlphaSegmentsFromIdentifiersArgs`).

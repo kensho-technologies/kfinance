@@ -22,6 +22,7 @@ from kfinance.domains.ratings.ratings_models import (
     SecurityRatingsResp,
 )
 from kfinance.integrations.tool_calling.tool_calling_models import (
+    DEFAULT_MAX_IDENTIFIERS,
     KfinanceTool,
     ToolArgsWithIdentifiers,
     ToolRespWithErrors,
@@ -53,6 +54,12 @@ def coerce_to_str_list(v: Any) -> list[str]:
         return [str(v)]
     # Already a list
     return [str(item) for item in v]
+
+
+# The most ids an id-based ratings tool (security ratings, revenue source securities) accepts in
+# one call. The endpoints accept up to 100, but every ratings tool shares the default limit of the
+# identifier-based ones.
+RATINGS_MAX_IDS = DEFAULT_MAX_IDENTIFIERS
 
 
 class GetIssuerRatingsFromIdentifiersArgs(ToolArgsWithIdentifiers):
@@ -97,6 +104,7 @@ class GetIssuerRatingsFromIdentifiersResp(ToolRespWithEntityInfoAndErrors[Issuer
 class GetSecurityRatingsFromIdentifiersArgs(BaseModel):
     security_identifiers: list[str] = Field(
         min_length=1,
+        max_length=RATINGS_MAX_IDS,
         description="The security identifiers, which can be a list of ISINs, CUSIPs, CINS, or CIQ security_ids",
     )
 
@@ -124,6 +132,7 @@ class GetRevenueSourcesFromIdentifiersResp(ToolRespWithEntityInfoAndErrors[Reven
 class GetSecuritiesFromRevenueSourceIdsArgs(BaseModel):
     revenue_source_ids: list[int] = Field(
         min_length=1,
+        max_length=RATINGS_MAX_IDS,
         description="The revenue source ids, as returned by get_revenue_sources_from_identifiers",
     )
 

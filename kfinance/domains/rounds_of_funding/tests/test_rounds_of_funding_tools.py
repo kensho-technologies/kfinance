@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 
 import httpx2
+from pydantic import ValidationError
 import pytest
 from respx import Router
 
@@ -21,8 +22,10 @@ from kfinance.domains.rounds_of_funding.rounds_of_funding_models import (
     RoundsOfFundingRole,
 )
 from kfinance.domains.rounds_of_funding.rounds_of_funding_tools import (
+    ROUNDS_OF_FUNDING_MAX_TRANSACTION_IDS,
     GetFundingSummaryFromIdentifiersResp,
     GetRoundsOfFundingFromIdentifiersResp,
+    GetRoundsOfFundingInfoFromTransactionIdsArgs,
     GetRoundsOfFundingInfoFromTransactionIdsResp,
     fetch_rounds_of_funding_from_company_id,
     get_funding_summary_from_identifiers,
@@ -583,3 +586,18 @@ class TestRoundsOfFunding:
         )
 
         assert result == expected_result
+
+
+class TestGetRoundsOfFundingInfoFromTransactionIdsArgs:
+    def test_accepts_the_transaction_id_limit(self) -> None:
+        transaction_ids = list(range(ROUNDS_OF_FUNDING_MAX_TRANSACTION_IDS))
+        args = GetRoundsOfFundingInfoFromTransactionIdsArgs(transaction_ids=transaction_ids)
+        assert args.transaction_ids == transaction_ids
+
+    def test_rejects_more_than_the_transaction_id_limit(self) -> None:
+        with pytest.raises(
+            ValidationError, match=f"at most {ROUNDS_OF_FUNDING_MAX_TRANSACTION_IDS} items"
+        ):
+            GetRoundsOfFundingInfoFromTransactionIdsArgs(
+                transaction_ids=list(range(ROUNDS_OF_FUNDING_MAX_TRANSACTION_IDS + 1))
+            )

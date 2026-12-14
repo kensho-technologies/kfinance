@@ -148,6 +148,18 @@ class ToolArgsWithIdentifier(BaseModel):
     )
 
 
+# The most identifiers a tool call accepts unless its args model lowers the limit. 50 is the
+# limit of the Visible Alpha and SNL endpoints; other endpoints accept more, but every tool
+# shares one default.
+DEFAULT_MAX_IDENTIFIERS = 50
+
+# Shared by every `identifiers` field, including ones that redefine it to lower the limit.
+IDENTIFIERS_DESCRIPTION = (
+    "The identifiers, which can be a list of ticker symbols, ISINs, CUSIPs, company names, "
+    "or company_ids"
+)
+
+
 class ToolArgsWithIdentifiers(BaseModel):
     """Tool argument with a list of identifiers.
 
@@ -157,7 +169,8 @@ class ToolArgsWithIdentifiers(BaseModel):
 
     identifiers: list[str] = Field(
         min_length=1,
-        description="The identifiers, which can be a list of ticker symbols, ISINs, CUSIPs, company names, or company_ids",
+        max_length=DEFAULT_MAX_IDENTIFIERS,
+        description=IDENTIFIERS_DESCRIPTION,
     )
 
     @field_validator("identifiers", mode="before")

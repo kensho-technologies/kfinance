@@ -16,10 +16,22 @@ from kfinance.domains.segments.segment_tools import (
     BaseSegmentsFromIdentifiersArgs,
     GetSegmentsFromIdentifiersResp,
 )
-from kfinance.integrations.tool_calling.tool_calling_models import KfinanceTool
+from kfinance.integrations.tool_calling.tool_calling_models import (
+    IDENTIFIERS_DESCRIPTION,
+    KfinanceTool,
+)
+
+
+# The most companies `/segments/visible_alpha` accepts in one request.
+VISIBLE_ALPHA_SEGMENTS_MAX_IDENTIFIERS = 10
 
 
 class GetVisibleAlphaSegmentsFromIdentifiersArgs(BaseSegmentsFromIdentifiersArgs):
+    identifiers: list[str] = Field(
+        min_length=1,
+        max_length=VISIBLE_ALPHA_SEGMENTS_MAX_IDENTIFIERS,
+        description=IDENTIFIERS_DESCRIPTION,
+    )
     period_type: EstimatePeriodType | None = Field(
         default=None, description="The period type (annual, semi-annual, or quarterly)."
     )
@@ -31,12 +43,12 @@ class GetVisibleAlphaSegmentsFromIdentifiersArgs(BaseSegmentsFromIdentifiersArgs
 
 class GetVisibleAlphaSegmentsFromIdentifiers(KfinanceTool):
     name: str = "get_visible_alpha_segments_from_identifiers"
-    description: str = dedent("""
+    description: str = dedent(f"""
         Get the templated business or geographic segments associated with a list of identifiers. Returns Visible Alpha data. Prefer this over `get_segments_from_identifiers` (Capital IQ) unless the user asks for Capital IQ data or the requested data is not available in Visible Alpha.
 
         Use only for a full segment breakdown, not for specific segment metrics.
 
-        - When possible, pass multiple identifiers in a single call rather than making multiple calls.
+        - Pass up to {VISIBLE_ALPHA_SEGMENTS_MAX_IDENTIFIERS} identifiers per call; split longer lists across calls.
         - To fetch the most recent segment data, leave all time parameters as null.
         - To filter by time, use either absolute time (start_year, end_year, start_quarter, end_quarter) OR relative time (num_periods, num_periods_back)—but not both.
         - Set calendar_type based on how the query references the time period—use "fiscal" for fiscal year references and "calendar" for calendar year references.

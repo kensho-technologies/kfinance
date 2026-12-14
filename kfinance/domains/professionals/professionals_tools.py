@@ -81,8 +81,14 @@ class GetProfessionalsFromIdentifiers(KfinanceTool):
         )
 
 
+# Each person_id is fetched with its own request, so cap how many one call fans out to.
+PROFESSIONALS_MAX_PERSON_IDS = 50
+
+
 class GetProfessionalsFromPersonIdsArgs(BaseModel):
-    person_ids: list[int] = Field(description="List of person_ids.", min_length=1)
+    person_ids: list[int] = Field(
+        description="List of person_ids.", min_length=1, max_length=PROFESSIONALS_MAX_PERSON_IDS
+    )
     include_compensation: bool = Field(
         default=False,
         description="If True, includes each person's compensation history (keyed by fiscal year) across all companies.",

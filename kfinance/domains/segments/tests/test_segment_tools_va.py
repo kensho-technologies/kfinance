@@ -1,4 +1,5 @@
 import httpx2
+from pydantic import ValidationError
 import pytest
 
 from kfinance.conftest import SPGI_ID_TRIPLE
@@ -9,6 +10,8 @@ from kfinance.domains.line_items.response_notes import (
 )
 from kfinance.domains.segments.segment_models import SegmentsResp, SegmentType
 from kfinance.domains.segments.segment_tools_va import (
+    VISIBLE_ALPHA_SEGMENTS_MAX_IDENTIFIERS,
+    GetVisibleAlphaSegmentsFromIdentifiersArgs,
     fetch_visible_alpha_segments_from_company_ids,
     get_visible_alpha_segments_from_identifiers,
 )
@@ -196,3 +199,34 @@ class TestGetSegmentsFromIdentifiersVa:
 
         for result in resp.identifier_results.values():
             assert len(result.periods) == 1
+
+
+class TestGetVisibleAlphaSegmentsFromIdentifiersArgs:
+    def test_accepts_the_limit(self) -> None:
+        identifiers = [f"C_{i}" for i in range(VISIBLE_ALPHA_SEGMENTS_MAX_IDENTIFIERS)]
+        args = GetVisibleAlphaSegmentsFromIdentifiersArgs.model_validate(
+            {"identifiers": identifiers, "segment_type": "business"}
+        )
+        assert args.identifiers == identifiers
+
+    def test_rejects_more_than_the_limit(self) -> None:
+        identifiers = [f"C_{i}" for i in range(VISIBLE_ALPHA_SEGMENTS_MAX_IDENTIFIERS + 1)]
+        with pytest.raises(
+            ValidationError, match=f"at most {VISIBLE_ALPHA_SEGMENTS_MAX_IDENTIFIERS} items"
+        ):
+            GetVisibleAlphaSegmentsFromIdentifiersArgs.model_validate(
+                {"identifiers": identifiers, "segment_type": "business"}
+            )
+
+    def test_schema_advertises_the_limit(self) -> None:
+        schema = GetVisibleAlphaSegmentsFromIdentifiersArgs.model_json_schema()
+        assert (
+            schema["properties"]["identifiers"]["maxItems"]
+            == VISIBLE_ALPHA_SEGMENTS_MAX_IDENTIFIERS
+        )
+
+    def test_coerces_a_bare_identifier_string(self) -> None:
+        args = GetVisibleAlphaSegmentsFromIdentifiersArgs.model_validate(
+            {"identifiers": "SPGI", "segment_type": "business"}
+        )
+        assert args.identifiers == ["SPGI"]
