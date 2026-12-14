@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import json
 
 import httpx2
 from pydantic import ValidationError
@@ -16,7 +17,8 @@ from kfinance.domains.ratings.ratings_models import (
     SecurityRatings,
 )
 from kfinance.domains.ratings.ratings_tools import (
-    RATINGS_MAX_IDS,
+    RATINGS_MAX_REVENUE_SOURCE_IDS,
+    RATINGS_MAX_SECURITY_IDENTIFIERS,
     GetIssuerRatingsFromIdentifiersResp,
     GetRevenueSourcesFromIdentifiersResp,
     GetSecuritiesFromRevenueSourceIdsArgs,
@@ -247,6 +249,63 @@ class TestRatings:
         )
 
         assert resp == expected_resp
+
+    @pytest.mark.asyncio
+    async def test_identifiers_resolving_to_the_same_entity(
+        self,
+        httpx_client: httpx2.AsyncClient,
+        httpx2_mock,
+        add_spgi_ratings_mock_resp: None,
+    ) -> None:
+        """
+        WHEN two identifiers resolve to the same entity
+        THEN the entity is fetched once and both identifiers get its ratings.
+        """
+        spgi = SPGI_ENTITY_INFO.model_dump()
+        httpx2_mock.post("https://kfinance.kensho.com/api/v1/ratings/resolve_entities/").respond(
+            json={"data": {"SPGI": spgi, "S&P Global": spgi}}
+        )
+
+        expected_resp = GetIssuerRatingsFromIdentifiersResp.create(
+            identifier_results={
+                "SPGI": self.expected_spgi_ratings_response,
+                "S&P Global": self.expected_spgi_ratings_response,
+            },
+            identifier_info={"SPGI": SPGI_ENTITY_INFO, "S&P Global": SPGI_ENTITY_INFO},
+            errors=[],
+        )
+
+        resp = await get_issuer_ratings_from_identifiers(
+            identifiers=["SPGI", "S&P Global"],
+            httpx_client=httpx_client,
+        )
+
+        assert resp == expected_resp
+        assert json.loads(httpx2_mock.calls[-1].request.content) == {"entity_ids": [21719]}
+
+    @pytest.mark.asyncio
+    async def test_result_for_an_unrequested_entity_is_dropped(
+        self,
+        httpx_client: httpx2.AsyncClient,
+        httpx2_mock,
+        add_spgi_resolve_entities_mock_resp: None,
+    ) -> None:
+        """
+        WHEN the ratings API returns a result for an entity that wasn't requested
+        THEN that result is dropped and the other results are still returned.
+        """
+        spgi_ratings = self.expected_spgi_ratings_response.model_dump(mode="json")
+        httpx2_mock.post("https://kfinance.kensho.com/api/v1/ratings/issuer_ratings/").respond(
+            json={"results": {"21719": spgi_ratings, "99999": spgi_ratings}, "errors": {}}
+        )
+
+        resp = await get_issuer_ratings_from_identifiers(
+            identifiers=["SPGI", "non-existent-company"],
+            httpx_client=httpx_client,
+        )
+
+        assert list(resp.results) == ["SPGI"]
+        assert resp.results["SPGI"].data == self.expected_spgi_ratings_response
 
     @pytest.mark.asyncio
     async def test_all_identifiers_fail_resolution(
@@ -566,25 +625,29 @@ class TestRevenueSources:
 
 class TestGetSecurityRatingsFromIdentifiersArgs:
     def test_accepts_the_security_identifier_limit(self) -> None:
-        security_identifiers = [f"S{i}" for i in range(RATINGS_MAX_IDS)]
+        security_identifiers = [f"S{i}" for i in range(RATINGS_MAX_SECURITY_IDENTIFIERS)]
         args = GetSecurityRatingsFromIdentifiersArgs(security_identifiers=security_identifiers)
         assert args.security_identifiers == security_identifiers
 
     def test_rejects_more_than_the_security_identifier_limit(self) -> None:
-        with pytest.raises(ValidationError, match=f"at most {RATINGS_MAX_IDS} items"):
+        with pytest.raises(
+            ValidationError, match=f"at most {RATINGS_MAX_SECURITY_IDENTIFIERS} items"
+        ):
             GetSecurityRatingsFromIdentifiersArgs(
-                security_identifiers=[f"S{i}" for i in range(RATINGS_MAX_IDS + 1)]
+                security_identifiers=[f"S{i}" for i in range(RATINGS_MAX_SECURITY_IDENTIFIERS + 1)]
             )
 
 
 class TestGetSecuritiesFromRevenueSourceIdsArgs:
     def test_accepts_the_revenue_source_id_limit(self) -> None:
-        revenue_source_ids = list(range(RATINGS_MAX_IDS))
+        revenue_source_ids = list(range(RATINGS_MAX_REVENUE_SOURCE_IDS))
         args = GetSecuritiesFromRevenueSourceIdsArgs(revenue_source_ids=revenue_source_ids)
         assert args.revenue_source_ids == revenue_source_ids
 
     def test_rejects_more_than_the_revenue_source_id_limit(self) -> None:
-        with pytest.raises(ValidationError, match=f"at most {RATINGS_MAX_IDS} items"):
+        with pytest.raises(
+            ValidationError, match=f"at most {RATINGS_MAX_REVENUE_SOURCE_IDS} items"
+        ):
             GetSecuritiesFromRevenueSourceIdsArgs(
-                revenue_source_ids=list(range(RATINGS_MAX_IDS + 1))
+                revenue_source_ids=list(range(RATINGS_MAX_REVENUE_SOURCE_IDS + 1))
             )

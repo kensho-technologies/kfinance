@@ -3,6 +3,8 @@ from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel, Field, model_validator
 
+from kfinance.client.models.response_models import PostResponse
+
 
 T = TypeVar("T")
 
@@ -131,11 +133,8 @@ class IssuerRatings(BaseModel):
     ratings: dict[str, dict[str, IssuerRatingTypeData]] = Field(default_factory=dict)
 
 
-class IssuerRatingsResp(BaseModel):
+class IssuerRatingsResp(PostResponse[IssuerRatings]):
     """Response structure for issuer-level ratings."""
-
-    results: dict[str, IssuerRatings] = Field(default_factory=dict)
-    errors: dict[str, str] = Field(default_factory=dict)
 
 
 class SecurityRatings(BaseModel):
@@ -168,11 +167,8 @@ class RevenueSources(BaseModel):
     revenue_sources: list[RevenueSource] = Field(default_factory=list)
 
 
-class RevenueSourcesResp(BaseModel):
+class RevenueSourcesResp(PostResponse[RevenueSources]):
     """Response structure for revenue sources, keyed by entity id."""
-
-    results: dict[str, RevenueSources] = Field(default_factory=dict)
-    errors: dict[str, str] = Field(default_factory=dict)
 
 
 class RevenueSourceSecurities(BaseModel):

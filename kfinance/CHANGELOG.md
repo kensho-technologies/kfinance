@@ -2,7 +2,8 @@
 
 ## v13.7.0
 - Add revenue source tools: GetRevenueSourcesFromIdentifiers and GetSecuritiesFromRevenueSourceIds.
-- Limit every ratings tool to 50 ids or identifiers per call: lower `security_identifiers` of `get_security_ratings_from_identifiers` from 100 to 50, and limit `revenue_source_ids` of `get_securities_from_revenue_source_ids` to 50. `get_issuer_ratings_from_identifiers` and `get_revenue_sources_from_identifiers` already share the default limit of 50 `identifiers`.
+- Limit `revenue_source_ids` of `get_securities_from_revenue_source_ids` to 50.
+- Fix `get_issuer_ratings_from_identifiers` dropping identifiers that resolve to the same entity as another identifier. Each such identifier now gets the entity's ratings, and the entity is fetched once.
 
 ## v13.6.0
 - Limit every tool's `identifiers` argument to 50 identifiers per call (10 for `get_visible_alpha_segments_from_identifiers`). The limit is in each tool's schema (`maxItems`), and a call over it fails argument validation before any request is made. The Visible Alpha and SNL endpoints already rejected larger requests. Other tools previously accepted up to 100, the API's identifier-resolution limit, and now share the same default of 50.
