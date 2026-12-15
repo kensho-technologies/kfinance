@@ -1,5 +1,8 @@
 # Changelog
 
+## v13.7.0
+- Added "sources" to the CapitalIQ estimates, consensus target price, and analyst recommendations responses, which link to the CapitalIQ UI.
+
 ## v13.6.1
 - `estimate_search` for the VA estimates call and the VA surprise call isn't optional, so it shouldn't be an optional field in the tool.
 
