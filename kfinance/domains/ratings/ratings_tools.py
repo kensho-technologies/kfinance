@@ -272,15 +272,15 @@ class GetRevenueSourcesFromIdentifiers(KfinanceTool):
     description: str = dedent("""
         Get the revenue sources for one or more entities.
 
-        A USPF (U.S. Public Finance) obligor is the entity responsible for repaying municipal debt, such as 
-        a government, transit system, utility, university or health care provider; it may differ from the 
+        A USPF (U.S. Public Finance) obligor is the entity responsible for repaying municipal debt, such as
+        a government, transit system, utility, university or health care provider; it may differ from the
         bond issuer.
 
-        Use this tool to find what a specific USPF obligor relies on to repay its debt, such as taxes, fares, 
+        Use this tool to find what a specific USPF obligor relies on to repay its debt, such as taxes, fares,
         utility charges or tuition.
 
-        For an obligor's issuer credit rating (ICR), use the ICR tool first. If the obligor has no ICR, 
-        use this tool to get its revenue sources, then pull the ratings of the securities tied to each one. 
+        For an obligor's issuer credit rating (ICR), use the ICR tool first. If the obligor has no ICR,
+        use this tool to get its revenue sources, then pull the ratings of the securities tied to each one.
         These show the credit quality of the debt backed by each source; report them that way, not as an obligor rating.
 
         - Supports multiple identifiers in a single call (tickers, entity IDs, entity names, ISO alpha-3 codes, ISINs, CUSIPs).
