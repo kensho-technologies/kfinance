@@ -102,6 +102,7 @@ class Estimates(BaseModel):
 class CiqEstimates(Estimates):
     estimate_type: EstimateType
     periods: dict[str, CiqEstimatesPeriodData]
+    sources: list[Source] = Field(default_factory=list)
 
     def remove_all_periods_other_than_the_most_recent_one(self) -> None:
         """Remove all period data other than the most recent one."""
@@ -126,6 +127,7 @@ class ConsensusTargetPrice(BaseModel):
     currency: str | None
     effective_date: date
     estimates: list[ConsensusTargetPriceItem]
+    sources: list[Source] = Field(default_factory=list)
 
 
 class AnalystRecommendationsItem(BaseModel):
@@ -136,6 +138,7 @@ class AnalystRecommendationsItem(BaseModel):
 class AnalystRecommendations(BaseModel):
     effective_date: date | None
     estimates: list[AnalystRecommendationsItem]
+    sources: list[Source] = Field(default_factory=list)
 
 
 class EstimateLineItemType(TypedDict):
