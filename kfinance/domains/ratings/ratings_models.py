@@ -114,7 +114,7 @@ class RatingTypeData(BaseModel):
     """
 
     source: str
-    latest: RatingDetail
+    latest: RatingDetail | None = Field(default=None)
     history: list[RatingDetail] = Field(default_factory=list)
 
 
@@ -135,6 +135,9 @@ class IssuerRatings(BaseModel):
 
 class IssuerRatingsResp(PostResponse[IssuerRatings]):
     """Response structure for issuer-level ratings."""
+
+    # The API leaves out results when every requested entity errors.
+    results: dict[str, IssuerRatings] = Field(default_factory=dict)
 
 
 class SecurityRatings(BaseModel):
@@ -170,10 +173,28 @@ class RevenueSources(BaseModel):
 class RevenueSourcesResp(PostResponse[RevenueSources]):
     """Response structure for revenue sources, keyed by entity id."""
 
+    # The API leaves out results when every requested entity errors.
+    results: dict[str, RevenueSources] = Field(default_factory=dict)
+
 
 class RevenueSourceSecurities(BaseModel):
     """Response structure for the CIQ security ids under a single revenue source."""
 
+    securities: list[int] = Field(default_factory=list)
+
+
+class RevenueSourceSecuritiesWithRatingsSummary(BaseModel):
+    """A single revenue source's CIQ security ids, with a count of their latest ratings.
+
+    Nested dict structure: rating_type_code -> rating -> number of securities. Each rating type
+    only counts the securities that have ratings of that type, and one without a latest rating of
+    the type counts as "NR" under it. Only the securities_in_summary securities that ratings data
+    came back for are counted, out of the revenue source's security_count securities.
+    """
+
+    security_count: int = 0
+    securities_in_summary: int = 0
+    ratings_summary: dict[str, dict[str, int]] = Field(default_factory=dict)
     securities: list[int] = Field(default_factory=list)
 
 

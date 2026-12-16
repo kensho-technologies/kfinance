@@ -2,7 +2,9 @@
 
 ## v13.7.0
 - Add revenue source tools: GetRevenueSourcesFromIdentifiers and GetSecuritiesFromRevenueSourceIds.
+- `get_securities_from_revenue_source_ids` returns a `ratings_summary` for each revenue source, which counts each rating type's latest ratings across its securities that have ratings of that type. Only securities that ratings data comes back for are counted: `securities_in_summary` of the revenue source's `security_count` securities. The rest have no ratings, aren't accessible to the user, or their request failed. They are different from `NR`, which counts securities with ratings of a type but no latest rating. A failed ratings request, or one whose response doesn't parse, only leaves out its own securities, with an error saying how many, instead of failing the tool. A revenue source can back over 1,000 securities, so this avoids a follow-up `get_security_ratings_from_identifiers` call per batch of securities. The ratings are fetched 100 securities per request, up to 10 requests at a time, and each security once.
 - Limit `revenue_source_ids` of `get_securities_from_revenue_source_ids` to 50.
+- Make `RatingTypeData.latest` optional, so that ratings with no rating marked as latest no longer fail to parse.
 - Fix `get_issuer_ratings_from_identifiers` dropping identifiers that resolve to the same entity as another identifier. Each such identifier now gets the entity's ratings, and the entity is fetched once.
 
 ## v13.6.0
