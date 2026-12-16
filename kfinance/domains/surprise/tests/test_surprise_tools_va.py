@@ -84,6 +84,7 @@ class TestFetchSurprisesFromCompanyIdsVa:
         resp = await fetch_visible_alpha_surprises_from_company_ids(
             company_ids=[SPGI_ID_TRIPLE.company_id],
             httpx_client=httpx_client,
+            estimate_search="unit test",
         )
 
         assert str(SPGI_ID_TRIPLE.company_id) in resp.results
@@ -136,6 +137,7 @@ class TestFetchSurprisesFromCompanyIdsVa:
         resp = await fetch_visible_alpha_surprises_from_company_ids(
             company_ids=[SPGI_ID_TRIPLE.company_id],
             httpx_client=httpx_client,
+            estimate_search="unit test",
         )
 
         assert str(SPGI_ID_TRIPLE.company_id) in resp.metadata
@@ -168,6 +170,7 @@ class TestGetSurprisesFromIdentifiersVa:
         resp = await get_visible_alpha_surprises_from_identifiers(
             identifiers=["SPGI"],
             httpx_client=httpx_client,
+            estimate_search="unit test",
         )
 
         assert "SPGI" in resp.identifier_results
@@ -188,6 +191,7 @@ class TestGetSurprisesFromIdentifiersVa:
         resp = await get_visible_alpha_surprises_from_identifiers(
             identifiers=["SPGI", "non-existent-company"],
             httpx_client=httpx_client,
+            estimate_search="unit test",
         )
 
         assert "SPGI" in resp.identifier_results
@@ -213,6 +217,7 @@ class TestGetSurprisesFromIdentifiersVa:
         resp = await get_visible_alpha_surprises_from_identifiers(
             identifiers=["SPGI"],
             httpx_client=httpx_client,
+            estimate_search="unit test",
         )
 
         assert resp.identifier_results == {}
@@ -237,6 +242,7 @@ class TestGetSurprisesFromIdentifiersVa:
         resp = await get_visible_alpha_surprises_from_identifiers(
             identifiers=["SPGI"],
             httpx_client=httpx_client,
+            estimate_search="unit test",
         )
 
         assert any("estimate_search" in note for note in resp.notes)
@@ -254,6 +260,7 @@ class TestGetSurprisesFromIdentifiersVa:
         resp = await get_visible_alpha_surprises_from_identifiers(
             identifiers=["SPGI"],
             httpx_client=httpx_client,
+            estimate_search="unit test",
         )
 
         assert all("estimate_search" not in note for note in resp.notes)
@@ -271,6 +278,7 @@ class TestGetSurprisesFromIdentifiersVa:
         resp = await get_visible_alpha_surprises_from_identifiers(
             identifiers=["SPGI"],
             httpx_client=httpx_client,
+            estimate_search="unit test",
         )
 
         assert SOURCE_LINK_NOTE in resp.notes
@@ -294,6 +302,7 @@ class TestGetSurprisesFromIdentifiersVa:
         resp = await get_visible_alpha_surprises_from_identifiers(
             identifiers=["SPGI"],
             httpx_client=httpx_client,
+            estimate_search="unit test",
         )
 
         assert "SPGI" in resp.metadata
