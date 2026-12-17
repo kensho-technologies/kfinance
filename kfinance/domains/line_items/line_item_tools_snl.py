@@ -93,10 +93,10 @@ class GetSnlBankRegFinancialLineItemFromIdentifiers(KfinanceTool):
         Holding Companies Financials - Y-9C, Large/Small Parent Financials - Y-9LP and Y-9SP,
         Credit Union and Corporate Credit Union Financials - 5300, 5310.
 
-        Use this tool for financial metrics of commercial banks, bank holding companies, savings
-        institutions, and credit unions: both regulatory metrics (capital ratios, deposits,
-        nonperforming loans, allowance for credit losses, loan composition) and general metrics
-        (total revenue, net income, net interest income, total assets).
+        This is the default source for financial metrics of commercial banks, bank holding
+        companies, savings institutions, and credit unions: both regulatory metrics (capital
+        ratios, deposits, nonperforming loans, allowance for credit losses, loan composition)
+        and general metrics (total revenue, net income, net interest income, total assets).
 
         This tool does not cover:
         - Companies that are not depository institutions, such as insurers, asset managers, and

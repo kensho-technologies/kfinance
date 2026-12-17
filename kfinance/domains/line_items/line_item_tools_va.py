@@ -43,9 +43,11 @@ class GetVisibleAlphaFinancialLineItemFromIdentifiersArgs(BaseFinancialLineItemF
 class GetVisibleAlphaFinancialLineItemFromIdentifiers(KfinanceTool):
     name: str = "get_visible_alpha_financial_line_item_from_identifiers"
     description: str = dedent("""
-        Get any reported financial metric for a list of identifiers: including company-level, segment-level, product-level, and geographic metrics, as well as ratios and per-unit figures. This is the primary tool for a specific named metric. The freeform `line_item_search` query is matched semantically against a large catalog, so phrase it descriptively and prefer this tool before segment- or statement-specific tools.
+        Get a financial metric from Visible Alpha for a list of identifiers, using semantic search. Visible Alpha is built from sell-side analysts' working models, so it is strongest for the detail those models carry and company filings summarize: product-, segment- and geography-level revenue, unit volumes, prices, subscribers and other industry KPIs, alongside ratios and per-unit figures. It also holds standardized income statement, balance sheet and cash flow items for comparing companies. The freeform `line_item_search` query is matched against the items analysts model for the requested companies, so phrase it descriptively.
 
-        Returns Visible Alpha data. Prefer this over `get_financial_line_item_from_identifiers` (Capital IQ) unless the user asks for Capital IQ data or the requested data is not available in Visible Alpha.
+        This tool does not cover:
+        - Companies without sell-side analyst coverage, such as most private companies, subsidiaries and many small companies. They return "Company not found in the Visible Alpha dataset."
+        - Figures taken directly from regulatory filings.
 
         - Returns reported (actual, historical) figures. For forward-looking forecasts or consensus expectations, use `get_visible_alpha_consensus_estimates_from_identifiers` instead.
         - For a ratio, percentage, or proportion, prefer a pre-computed ratio metric from the results or `top_ranked_alternatives`, if available, over fetching a single raw component.

@@ -170,7 +170,12 @@ class GetFinancialLineItemFromIdentifiersResp(ToolRespWithIdInfoAndErrors[LineIt
 class GetFinancialLineItemFromIdentifiers(KfinanceTool):
     name: str = "get_financial_line_item_from_identifiers"
     description: str = dedent("""
-        Get the financial line item associated with a list of identifiers. Returns Capital IQ data.
+        Get a standardized financial statement line item from Capital IQ for a list of identifiers. Capital IQ standardizes the income statement, balance sheet and cash flow figures that companies report in their filings, so the same item is comparable across companies. It covers public companies worldwide, and private companies where annual financials are available. `line_item` must be one of a fixed list of names (for example revenue, net_income, total_assets, total_debt, ebitda, diluted_eps); it is not a free-text search.
+
+        This tool does not cover:
+        - Metrics outside that list, such as product-, segment- or geography-level figures and industry KPIs.
+        - Bank-specific metrics such as deposits, net interest margin, capital ratios and nonperforming loans.
+        - Most bank subsidiaries and credit unions. Use the parent (holding) company.
 
         - When possible, pass multiple identifiers in a single call rather than making multiple calls.
         - To fetch the most recent value, leave all time parameters as null.
