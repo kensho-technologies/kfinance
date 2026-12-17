@@ -1,6 +1,6 @@
 # Changelog
 
-## v13.6.2
+## v13.7.0
 - Security updates, and fixes to the readthedocs job.
 
 ## v13.6.1
