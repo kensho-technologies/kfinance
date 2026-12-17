@@ -1,7 +1,12 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel, Field, model_validator
+
+from kfinance.client.models.response_models import PostResponse
+
+
+T = TypeVar("T")
 
 
 class EntityInfo(BaseModel):
@@ -77,8 +82,8 @@ class EntityIdResp(BaseModel):
             return data
 
 
-class EntityInfoWithResult(BaseModel):
-    """Entity information combined with issuer ratings data.
+class EntityInfoWithResult(BaseModel, Generic[T]):
+    """Entity information combined with the result for that entity.
 
     Uses entity_name instead of company_name since entities can represent
     non-company entities (countries, sovereigns, etc.).
@@ -87,7 +92,7 @@ class EntityInfoWithResult(BaseModel):
     entity_name: str | None
     ticker: str | None
     country: str | None
-    data: "IssuerRatings"
+    data: T
 
 
 class RatingDetail(BaseModel):
@@ -109,7 +114,7 @@ class RatingTypeData(BaseModel):
     """
 
     source: str
-    latest: RatingDetail
+    latest: RatingDetail | None = Field(default=None)
     history: list[RatingDetail] = Field(default_factory=list)
 
 
@@ -128,11 +133,11 @@ class IssuerRatings(BaseModel):
     ratings: dict[str, dict[str, IssuerRatingTypeData]] = Field(default_factory=dict)
 
 
-class IssuerRatingsResp(BaseModel):
+class IssuerRatingsResp(PostResponse[IssuerRatings]):
     """Response structure for issuer-level ratings."""
 
+    # The API leaves out results when every requested entity errors.
     results: dict[str, IssuerRatings] = Field(default_factory=dict)
-    errors: dict[str, str] = Field(default_factory=dict)
 
 
 class SecurityRatings(BaseModel):
@@ -145,8 +150,56 @@ class SecurityRatings(BaseModel):
     ratings: dict[str, RatingTypeData] = Field(default_factory=dict)
 
 
-class SecurityRatingsResp(BaseModel):
+class SecurityRatingsResp(PostResponse[SecurityRatings]):
     """Response structure for security-level ratings."""
 
+    # Default to no results, so that a response with only errors still validates.
     results: dict[str, SecurityRatings] = Field(default_factory=dict)
-    errors: dict[str, str] = Field(default_factory=dict)
+
+
+class RevenueSource(BaseModel):
+    """A single revenue source belonging to an entity."""
+
+    revenue_source_id: int
+    revenue_source_name: str
+
+
+class RevenueSources(BaseModel):
+    """Response structure for a single entity's revenue sources."""
+
+    revenue_sources: list[RevenueSource] = Field(default_factory=list)
+
+
+class RevenueSourcesResp(PostResponse[RevenueSources]):
+    """Response structure for revenue sources, keyed by entity id."""
+
+    # The API leaves out results when every requested entity errors.
+    results: dict[str, RevenueSources] = Field(default_factory=dict)
+
+
+class RevenueSourceSecurities(BaseModel):
+    """Response structure for the CIQ security ids under a single revenue source."""
+
+    securities: list[int] = Field(default_factory=list)
+
+
+class RevenueSourceSecuritiesWithRatingsSummary(BaseModel):
+    """A single revenue source's CIQ security ids, with a count of their latest ratings.
+
+    Nested dict structure: rating_type_code -> rating -> number of securities. Each rating type
+    only counts the securities that have ratings of that type, and one without a latest rating of
+    the type counts as "NR" under it. Only the securities_in_summary securities that ratings data
+    came back for are counted, out of the revenue source's security_count securities.
+    """
+
+    security_count: int = 0
+    securities_in_summary: int = 0
+    ratings_summary: dict[str, dict[str, int]] = Field(default_factory=dict)
+    securities: list[int] = Field(default_factory=list)
+
+
+class RevenueSourceSecuritiesResp(PostResponse[RevenueSourceSecurities]):
+    """Response structure for revenue source securities, keyed by revenue source id."""
+
+    # Default to no results, so that a response with only errors still validates.
+    results: dict[str, RevenueSourceSecurities] = Field(default_factory=dict)
