@@ -150,11 +150,11 @@ class SecurityRatings(BaseModel):
     ratings: dict[str, RatingTypeData] = Field(default_factory=dict)
 
 
-class SecurityRatingsResp(BaseModel):
+class SecurityRatingsResp(PostResponse[SecurityRatings]):
     """Response structure for security-level ratings."""
 
+    # Default to no results, so that a response with only errors still validates.
     results: dict[str, SecurityRatings] = Field(default_factory=dict)
-    errors: dict[str, str] = Field(default_factory=dict)
 
 
 class RevenueSource(BaseModel):
@@ -198,8 +198,8 @@ class RevenueSourceSecuritiesWithRatingsSummary(BaseModel):
     securities: list[int] = Field(default_factory=list)
 
 
-class RevenueSourceSecuritiesResp(BaseModel):
+class RevenueSourceSecuritiesResp(PostResponse[RevenueSourceSecurities]):
     """Response structure for revenue source securities, keyed by revenue source id."""
 
+    # Default to no results, so that a response with only errors still validates.
     results: dict[str, RevenueSourceSecurities] = Field(default_factory=dict)
-    errors: dict[str, str] = Field(default_factory=dict)

@@ -279,7 +279,7 @@ class GetRevenueSourcesFromIdentifiers(KfinanceTool):
         Use this tool to find what a specific USPF obligor relies on to repay its debt, such as taxes, fares,
         utility charges or tuition.
 
-        For an obligor's issuer credit rating (ICR), use the ICR tool first. If the obligor has no ICR,
+        For an obligor's issuer credit rating (ICR), use get_issuer_ratings_from_identifiers first. If the obligor has no ICR,
         use this tool to get its revenue sources, then pull the ratings of the securities tied to each one.
         These show the credit quality of the debt backed by each source; report them that way, not as an obligor rating.
 

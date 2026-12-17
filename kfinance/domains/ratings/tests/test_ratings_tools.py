@@ -15,9 +15,11 @@ from kfinance.domains.ratings.ratings_models import (
     RevenueSource,
     RevenueSources,
     RevenueSourceSecurities,
+    RevenueSourceSecuritiesResp,
     RevenueSourceSecuritiesWithRatingsSummary,
     RevenueSourcesResp,
     SecurityRatings,
+    SecurityRatingsResp,
 )
 from kfinance.domains.ratings.ratings_tools import (
     RATINGS_MAX_REVENUE_SOURCE_IDS,
@@ -986,7 +988,10 @@ class TestGetSecuritiesFromRevenueSourceIdsArgs:
             )
 
 
-@pytest.mark.parametrize("resp_model", [IssuerRatingsResp, RevenueSourcesResp])
+@pytest.mark.parametrize(
+    "resp_model",
+    [IssuerRatingsResp, RevenueSourcesResp, SecurityRatingsResp, RevenueSourceSecuritiesResp],
+)
 def test_errors_only_response_has_empty_results(resp_model) -> None:
     """
     WHEN every requested entity errors and the API leaves out results
