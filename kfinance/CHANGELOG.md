@@ -1,5 +1,12 @@
 # Changelog
 
+## v13.6.3
+- Tool descriptions for the line item and segment tools now describe only their own tool:
+  - `get_visible_alpha_financial_line_item_from_identifiers` and `get_visible_alpha_segments_from_identifiers` no longer say to prefer them over the Capital IQ tools, and the line item tool no longer calls itself the primary tool for any named metric. The line item description now says what Visible Alpha is built from, what it is strongest for, and what it does not cover, and that company-specific line items are searched only when a call names a single identifier.
+  - `get_financial_line_item_from_identifiers` now says what Capital IQ data is, that `line_item` is a fixed list of names, and what the tool does not cover.
+  - `get_snl_bankreg_financial_line_item_from_identifiers` now calls itself the default source for financial metrics of banks, bank holding companies, savings institutions, and credit unions.
+  - Models that relied on the old wording will choose Visible Alpha less often when the data source isn't named.
+
 ## v13.6.2
 - Fixed the allowed values for the `num_periods_backward` relative time parameter for the VA surprise call.
 

@@ -44,7 +44,7 @@ class GetVisibleAlphaSegmentsFromIdentifiersArgs(BaseSegmentsFromIdentifiersArgs
 class GetVisibleAlphaSegmentsFromIdentifiers(KfinanceTool):
     name: str = "get_visible_alpha_segments_from_identifiers"
     description: str = dedent(f"""
-        Get the templated business or geographic segments associated with a list of identifiers. Returns Visible Alpha data. Prefer this over `get_segments_from_identifiers` (Capital IQ) unless the user asks for Capital IQ data or the requested data is not available in Visible Alpha.
+        Get the templated business or geographic segments associated with a list of identifiers. Returns Visible Alpha data.
 
         Use only for a full segment breakdown, not for specific segment metrics.
 
