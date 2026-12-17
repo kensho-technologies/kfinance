@@ -3,6 +3,9 @@
 ## v13.7.0
 - Security updates, and fixes to the readthedocs job.
 
+## v13.6.2
+- Fixed the allowed values for the `num_periods_backward` relative time parameter for the VA surprise call.
+
 ## v13.6.1
 - `estimate_search` for the VA estimates call and the VA surprise call isn't optional, so it shouldn't be an optional field in the tool.
 

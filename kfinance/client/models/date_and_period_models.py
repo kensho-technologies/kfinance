@@ -32,6 +32,19 @@ NumPeriodsBackward = Annotated[
     ),
 ]
 
+SurprisePeriodsBackward = Annotated[
+    int,
+    Field(
+        ge=1,
+        le=12,
+        description=(
+            "The number of past periods to retrieve surprise data for, counted back from "
+            "and including the company's most recently reported period. backward=1 returns the "
+            "latest reported period, backward=2 adds the period before it, and so on."
+        ),
+    ),
+]
+
 # Constrained integer types for period counts
 NumPeriods = Annotated[
     int,
