@@ -108,7 +108,9 @@ class RatingDetail(BaseModel):
 
 
 class RatingTypeData(BaseModel):
-    """Data for a single rating type (e.g., FCLONG, STDSHORT).
+    """Data for a single rating type.
+
+    Rating types are full names, e.g. "Foreign Currency Long Term" or "Local Currency Short Term".
 
     If no rating is marked as latest, all ratings will be in history and latest will be None.
     """
@@ -119,7 +121,7 @@ class RatingTypeData(BaseModel):
 
 
 class IssuerRatingTypeData(RatingTypeData):
-    """Issuer level data for a single rating type (e.g., FCLONG, STDSHORT)."""
+    """Issuer level data for a single rating type (e.g., "Foreign Currency Long Term")."""
 
     last_review_date: datetime | None = Field(default=None)
 

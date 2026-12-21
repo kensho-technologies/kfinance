@@ -176,11 +176,12 @@ class GetIssuerRatingsFromIdentifiers(KfinanceTool):
     description: str = dedent("""
         Get issuer-level credit ratings for one or more entities (companies and sovereigns).
 
-        Returns ratings from credit rating agencies organized by organization type (e.g., ICR) and rating type
-        (e.g., FCLONG for foreign currency long-term, STDSHORT for short-term). Each rating includes the current
+        Returns ratings from credit rating agencies organized by organization type (e.g., "Issuer Credit Rating") and rating type
+        (e.g., "Foreign Currency Long Term", "Local Currency Short Term"). Each rating includes the current
         rating, rating action, credit watch status, outlook, and historical ratings.
 
         - Supports multiple identifiers in a single call (tickers, company IDs, company names, ISO alpha-3 codes, ISINs, CUSIPs).
+        - Pass entity IDs with the "C_" prefix (e.g., "C_21719"). A bare number (e.g., "21719") is read as a ticker.
         - For country input, default to ISO alpha-3 codes.
         - Works with both corporate entities (e.g., "AAPL", "Microsoft") and sovereign entities (e.g., "USA", "DEU").
         - Returns the latest rating along with full rating history for each entity.
@@ -228,7 +229,7 @@ class GetSecurityRatingsFromIdentifiers(KfinanceTool):
         Get credit ratings for one or more securities.
 
         Returns ratings from credit rating agencies organized by security identifier and rating type
-        (e.g., FCLONG for foreign currency long-term, STDSHORT for short-term).
+        (e.g., "Foreign Currency Long Term", "Local Currency Short Term").
 
         - Supports multiple security identifiers in a single call (CIQ security IDs, ISINs, CUSIPs, CINSs).
         - Returns the latest rating along with full rating history for each security.
@@ -284,6 +285,7 @@ class GetRevenueSourcesFromIdentifiers(KfinanceTool):
         These show the credit quality of the debt backed by each source; report them that way, not as an obligor rating.
 
         - Supports multiple identifiers in a single call (tickers, entity IDs, entity names, ISO alpha-3 codes, ISINs, CUSIPs).
+        - Pass entity IDs with the "C_" prefix (e.g., "C_21719"). A bare number (e.g., "21719") is read as a ticker.
         - Use the returned revenue_source_ids with get_securities_from_revenue_source_ids to find the
           securities backed by each revenue source.
 
@@ -291,8 +293,8 @@ class GetRevenueSourcesFromIdentifiers(KfinanceTool):
         Query: "What are the revenue sources for the City of New York?"
         Function: get_revenue_sources_from_identifiers(identifiers=["City of New York"])
 
-        Query: "List the revenue sources for Chicago and Los Angeles"
-        Function: get_revenue_sources_from_identifiers(identifiers=["Chicago", "Los Angeles"])
+        Query: "List the revenue sources for the City of Chicago and the City of Los Angeles"
+        Function: get_revenue_sources_from_identifiers(identifiers=["City of Chicago", "City of Los Angeles"])
     """).strip()
     args_schema: Type[BaseModel] = GetRevenueSourcesFromIdentifiersArgs
     accepted_permissions: set[Permission] | None = {
@@ -323,7 +325,7 @@ class GetSecuritiesFromRevenueSourceIds(KfinanceTool):
         - Only accepts revenue_source_ids. Use get_revenue_sources_from_identifiers first to look up
           the revenue_source_ids for an entity.
         - ratings_summary counts each rating type's latest ratings across the revenue source's
-          securities that have ratings of that type (e.g., {"FCLONG": {"AA": 5, "BB": 30, "NR": 2}}).
+          securities that have ratings of that type (e.g., {"Foreign Currency Long Term": {"AA": 5, "BB": 30, "NR": 2}}).
           A security with ratings of a type but no latest rating counts as "NR" under it. Use it to
           answer questions about the ratings of a revenue source's securities as a whole, instead
           of fetching the ratings of every security.
@@ -362,6 +364,21 @@ class GetSecuritiesFromRevenueSourceIds(KfinanceTool):
 
 
 RespT = TypeVar("RespT", bound=ToolRespWithEntityInfoAndErrors)
+
+
+def split_blank_identifiers(identifiers: list[str]) -> tuple[list[str], list[str]]:
+    """Split out blank identifiers, which the ratings endpoints reject the whole request for.
+
+    Returns the other identifiers, and an error for each blank one, so that a blank identifier
+    only fails itself.
+    """
+    non_blank = [identifier for identifier in identifiers if identifier.strip()]
+    errors = [
+        f'"{identifier}": The identifier is blank.'
+        for identifier in identifiers
+        if not identifier.strip()
+    ]
+    return non_blank, errors
 
 
 def map_entity_id_results_to_identifiers(
@@ -413,10 +430,12 @@ async def get_entity_results_from_identifiers(
     `fetch_results` fetches the results for a list of entity ids, keyed by entity id.
     """
 
+    identifiers, errors = split_blank_identifiers(identifiers)
+    if not identifiers:
+        return resp_cls.create(identifier_results={}, identifier_info={}, errors=errors)
+
     entity_resp = await resolve_entities(identifiers=identifiers, httpx_client=httpx_client)
-    errors: list[str] = [
-        f"{identifier}: {error}" for identifier, error in entity_resp.errors.items()
-    ]
+    errors.extend(f"{identifier}: {error}" for identifier, error in entity_resp.errors.items())
 
     # check if identifiers were resolved
     if not entity_resp.identifiers_resolved:
@@ -468,13 +487,17 @@ async def get_security_ratings_from_identifiers(
 ) -> GetSecurityRatingsFromIdentifiersResp:
     """Fetch security ratings for a list of identifiers."""
 
+    security_ids, errors = split_blank_identifiers(security_ids)
+    if not security_ids:
+        return GetSecurityRatingsFromIdentifiersResp(errors=errors)
+
     result = await fetch_security_ratings_from_identifiers(
         security_ids=security_ids,
         httpx_client=httpx_client,
     )
 
     # Results are already mapped from original identifier to ciq security id.
-    errors = [f"{identifier}: {error}" for identifier, error in result.errors.items()]
+    errors.extend(f"{identifier}: {error}" for identifier, error in result.errors.items())
     return GetSecurityRatingsFromIdentifiersResp(
         results=result.results,
         errors=errors,

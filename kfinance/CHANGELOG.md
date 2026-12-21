@@ -6,8 +6,8 @@
   - `ratings_summary` counts each rating type's latest ratings. `NR` counts securities with ratings of a type but no latest rating.
   - `securities_in_summary` of `security_count` securities are counted. The rest have no ratings, aren't accessible to the user, or their ratings request failed, which adds an error instead of failing the tool.
 - Limit `revenue_source_ids` of `get_securities_from_revenue_source_ids` to 50.
-- Make `RatingTypeData.latest` optional, so that ratings with no rating marked as latest no longer fail to parse.
 - Fix `get_issuer_ratings_from_identifiers` dropping identifiers that resolve to the same entity as another identifier. Each such identifier now gets the entity's ratings, and the entity is fetched once.
+- Fix a blank identifier failing a whole ratings tool call with a 400. Blank identifiers aren't sent to the API, and each gets its own error.
 
 ## v13.6.1
 - `estimate_search` for the VA estimates call and the VA surprise call isn't optional, so it shouldn't be an optional field in the tool.

@@ -363,6 +363,80 @@ class TestRatings:
         assert resp == expected_resp
 
     @pytest.mark.asyncio
+    async def test_blank_identifier_only_fails_itself(
+        self,
+        httpx_client: httpx2.AsyncClient,
+        httpx2_mock,
+        add_spgi_resolve_entities_mock_resp: None,
+        add_spgi_ratings_mock_resp: None,
+    ) -> None:
+        """
+        WHEN we request ratings for SPGI and a blank identifier
+        THEN the blank identifier isn't sent to the API and gets its own error, and we still get
+            back SPGI's ratings.
+        """
+        expected_resp = GetIssuerRatingsFromIdentifiersResp.create(
+            identifier_results={"SPGI": self.expected_spgi_ratings_response},
+            identifier_info={"SPGI": SPGI_ENTITY_INFO},
+            errors=[
+                '" ": The identifier is blank.',
+                # The resolve_entities mock always returns this error.
+                "non-existent-company: No identification triple found for the provided identifier: NON-EXISTENT-COMPANY of type: ticker",
+            ],
+        )
+
+        resp = await get_issuer_ratings_from_identifiers(
+            identifiers=["SPGI", " "],
+            httpx_client=httpx_client,
+        )
+
+        assert resp == expected_resp
+        assert json.loads(httpx2_mock.calls[0].request.content) == {"identifiers": ["SPGI"]}
+
+    @pytest.mark.asyncio
+    async def test_only_blank_identifiers_make_no_requests(
+        self,
+        httpx_client: httpx2.AsyncClient,
+        httpx2_mock,
+    ) -> None:
+        """
+        WHEN every identifier is blank
+        THEN no request is made, and each identifier gets an error.
+        """
+        resp = await get_issuer_ratings_from_identifiers(
+            identifiers=["", "  "],
+            httpx_client=httpx_client,
+        )
+
+        assert resp.results == {}
+        assert resp.errors == [
+            '"": The identifier is blank.',
+            '"  ": The identifier is blank.',
+        ]
+        assert len(httpx2_mock.calls) == 0
+
+    @pytest.mark.asyncio
+    async def test_blank_security_identifier_only_fails_itself(
+        self,
+        httpx_client: httpx2.AsyncClient,
+        httpx2_mock,
+        add_security_ratings_mock_resp: None,
+    ) -> None:
+        """
+        WHEN we request security ratings for a security and a blank identifier
+        THEN the blank identifier isn't sent to the API and gets its own error, and we still get
+            back the security's ratings.
+        """
+        resp = await get_security_ratings_from_identifiers(
+            security_ids=["123456789", ""],
+            httpx_client=httpx_client,
+        )
+
+        assert list(resp.results) == ["123456789"]
+        assert resp.errors == ['"": The identifier is blank.']
+        assert json.loads(httpx2_mock.calls[0].request.content) == {"security_ids": ["123456789"]}
+
+    @pytest.mark.asyncio
     async def test_fetch_security_ratings_from_identifiers(
         self, httpx_client: httpx2.AsyncClient, add_security_ratings_mock_resp: None
     ) -> None:
