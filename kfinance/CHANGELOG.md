@@ -1,7 +1,7 @@
 # Changelog
 
 ## v13.7.0
-- Add revenue source tools: GetRevenueSourcesFromIdentifiers and GetSecuritiesFromRevenueSourceIds.
+- Add revenue source tools, for staff only (`OnlyStaffPermission`) for now: GetRevenueSourcesFromIdentifiers and GetSecuritiesFromRevenueSourceIds.
 - `get_securities_from_revenue_source_ids` summarizes the ratings of each revenue source's securities, which can number over 1,000, instead of needing follow-up `get_security_ratings_from_identifiers` calls:
   - `ratings_summary` counts each rating type's latest ratings. `NR` counts securities with ratings of a type but no latest rating.
   - `securities_in_summary` of `security_count` securities are counted. The rest have no ratings, aren't accessible to the user, or their ratings request failed, which adds an error instead of failing the tool.

@@ -297,13 +297,7 @@ class GetRevenueSourcesFromIdentifiers(KfinanceTool):
         Function: get_revenue_sources_from_identifiers(identifiers=["City of Chicago", "City of Los Angeles"])
     """).strip()
     args_schema: Type[BaseModel] = GetRevenueSourcesFromIdentifiersArgs
-    accepted_permissions: set[Permission] | None = {
-        Permission.RatingsPermission,
-        Permission.RatingsTrialPermission,
-        Permission.PF10YearHistoryPermission,
-        Permission.PFCurrentPermission,
-        Permission.PFFullHistoryPermission,
-    }
+    accepted_permissions: set[Permission] | None = {Permission.OnlyStaffPermission}
 
     async def _arun(
         self,
@@ -344,13 +338,7 @@ class GetSecuritiesFromRevenueSourceIds(KfinanceTool):
         Function: get_securities_from_revenue_source_ids(revenue_source_ids=[12345, 67890])
     """).strip()
     args_schema: Type[BaseModel] = GetSecuritiesFromRevenueSourceIdsArgs
-    accepted_permissions: set[Permission] | None = {
-        Permission.RatingsPermission,
-        Permission.RatingsTrialPermission,
-        Permission.PF10YearHistoryPermission,
-        Permission.PFCurrentPermission,
-        Permission.PFFullHistoryPermission,
-    }
+    accepted_permissions: set[Permission] | None = {Permission.OnlyStaffPermission}
 
     async def _arun(
         self,

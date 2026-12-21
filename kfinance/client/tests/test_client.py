@@ -232,18 +232,31 @@ class TestApplyUserPermissions:
         assert tool.name == GetLatest.model_fields["name"].default
         assert tool.description == GetLatest.model_fields["description"].default
 
+    def test_only_staff_permission(self, mock_client: Client):
+        """
+        GIVEN a user with only the staff permission
+        WHEN we filter tools by permissions
+        THEN we return the staff-only revenue source tools but not the other ratings tools.
+        """
+        mock_client.kfinance_api_client._user_permissions = {Permission.OnlyStaffPermission}  # noqa: SLF001
+        tool_classes = [type(t) for t in mock_client.langchain_tools]
+        assert GetRevenueSourcesFromIdentifiers in tool_classes
+        assert GetSecuritiesFromRevenueSourceIds in tool_classes
+        assert GetIssuerRatingsFromIdentifiers not in tool_classes
+        assert GetSecurityRatingsFromIdentifiers not in tool_classes
+
     def test_ratings_trial_permission(self, mock_client: Client):
         """
         GIVEN a user with only the ratings trial permission
         WHEN we filter tools by permissions
-        THEN we return the ratings and revenue source tools but not tools that need other
-            permissions.
+        THEN we return the ratings tools but not the staff-only revenue source tools or tools
+            that need other permissions.
         """
         mock_client.kfinance_api_client._user_permissions = {Permission.RatingsTrialPermission}  # noqa: SLF001
         tool_classes = [type(t) for t in mock_client.langchain_tools]
         assert GetIssuerRatingsFromIdentifiers in tool_classes
         assert GetSecurityRatingsFromIdentifiers in tool_classes
-        assert GetRevenueSourcesFromIdentifiers in tool_classes
-        assert GetSecuritiesFromRevenueSourceIds in tool_classes
+        assert GetRevenueSourcesFromIdentifiers not in tool_classes
+        assert GetSecuritiesFromRevenueSourceIds not in tool_classes
         assert GetEarningsFromIdentifiers not in tool_classes
         assert GetFinancialStatementFromIdentifiers not in tool_classes
