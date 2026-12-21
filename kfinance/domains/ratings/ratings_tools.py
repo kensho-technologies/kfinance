@@ -186,7 +186,7 @@ class GetIssuerRatingsFromIdentifiers(KfinanceTool):
         - Works with both corporate entities (e.g., "AAPL", "Microsoft") and sovereign entities (e.g., "USA", "DEU").
         - Returns the latest rating along with full rating history for each entity.
         - Includes outlook (Stable, Positive, Negative) and credit watch information when available.
-        - For municipality ratings, if this tool returns no results use get_revenue_sources_by_identifier followed by get_securities_from_revenue_source_ids
+        - For municipality ratings, if this tool returns no results use get_revenue_sources_from_identifier followed by get_securities_from_revenue_source_ids
 
         Examples:
         Query: "What are the credit ratings for Apple?"
