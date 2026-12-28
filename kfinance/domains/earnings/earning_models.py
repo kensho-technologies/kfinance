@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
+from enum import StrEnum
 
 from pydantic import AliasPath, BaseModel, ConfigDict, Field
-from strenum import StrEnum
 
 
 class EarningsTimeframe(StrEnum):

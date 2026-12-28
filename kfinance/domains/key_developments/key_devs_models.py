@@ -1,9 +1,9 @@
 from datetime import datetime
+from enum import StrEnum
 
 from pydantic import BaseModel, GetJsonSchemaHandler, field_validator
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import core_schema
-from strenum import StrEnum
 
 
 class KeyDevelopment(BaseModel):

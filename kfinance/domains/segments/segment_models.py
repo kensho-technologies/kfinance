@@ -1,7 +1,7 @@
 from datetime import date
+from enum import StrEnum
 
 from pydantic import BaseModel
-from strenum import StrEnum
 
 from kfinance.domains.line_items.line_item_models import BasePeriodsResp, LineItem
 

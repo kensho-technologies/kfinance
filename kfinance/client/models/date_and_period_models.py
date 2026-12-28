@@ -1,8 +1,8 @@
 from datetime import date
+from enum import StrEnum
 from typing import Annotated
 
 from pydantic import BaseModel, Field
-from strenum import StrEnum
 
 
 NumPeriodsForward = Annotated[

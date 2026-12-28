@@ -1,5 +1,6 @@
+from enum import StrEnum
+
 from pydantic import BaseModel
-from strenum import StrEnum
 
 from kfinance.domains.companies.company_models import CompanyIdAndName
 

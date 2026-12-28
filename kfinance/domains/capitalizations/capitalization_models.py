@@ -1,9 +1,9 @@
 from copy import deepcopy
 from datetime import date
+from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from strenum import StrEnum
 
 from kfinance.client.models.decimal_with_unit import Money, Shares
 

@@ -1,11 +1,11 @@
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from enum import StrEnum
 from itertools import chain
 from typing import Any, TypedDict
 
 from pydantic import BaseModel, Field
-from strenum import StrEnum
 
 from kfinance.client.models.type_aliases import Source
 

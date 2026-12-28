@@ -1,7 +1,7 @@
+from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel, model_validator
-from strenum import StrEnum
 
 
 class ProfessionalType(StrEnum):

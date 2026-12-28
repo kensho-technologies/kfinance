@@ -1,8 +1,8 @@
 from datetime import date, datetime
+from enum import StrEnum
 from typing import NamedTuple
 
 from pydantic import BaseModel, Field
-from strenum import StrEnum
 
 from kfinance.client.models.response_models import RespWithErrors
 from kfinance.domains.companies.company_models import CompanyId
