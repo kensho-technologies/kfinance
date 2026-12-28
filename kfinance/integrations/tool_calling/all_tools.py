@@ -28,6 +28,7 @@ from kfinance.domains.estimates.estimates_tools import (
 from kfinance.domains.estimates.estimates_tools_va import (
     GetVisibleAlphaConsensusEstimatesFromIdentifiers,
 )
+from kfinance.domains.fx_rates.fx_rates_tools import GetFxRates
 from kfinance.domains.key_developments.key_devs_tools import GetKeyDevsFromIdentifier
 from kfinance.domains.line_items.line_item_tools import GetFinancialLineItemFromIdentifiers
 from kfinance.domains.line_items.line_item_tools_va import (
@@ -101,6 +102,8 @@ ALL_TOOLS: list[type[KfinanceTool]] = [
     # Prices
     GetPricesFromIdentifiers,
     GetHistoryMetadataFromIdentifiers,
+    # FX Rates
+    GetFxRates,
     # Professionals
     GetProfessionalsFromIdentifiers,
     GetProfessionalsFromPersonIds,

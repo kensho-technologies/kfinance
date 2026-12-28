@@ -1,5 +1,8 @@
 # Changelog
 
+## v13.7.0
+- Add FX rates tools: `get_fx_rates`.
+
 ## v13.6.2
 - Fixed the allowed values for the `num_periods_backward` relative time parameter for the VA surprise call.
 
