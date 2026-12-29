@@ -65,4 +65,3 @@ class TestExchangeRateResponse:
         assert result.quote_currency == "USD"
         assert len(result.rates) == 1
         assert result.rates[0].rate == Decimal("0.7432")
-
