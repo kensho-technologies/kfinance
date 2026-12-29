@@ -57,7 +57,10 @@ class TestGetFxRates:
         )
 
         expected_resp = ExchangeRateResponse.model_validate(self.exchange_rate_resp)
+        expected_resp.rates = []
         assert resp == expected_resp
+        assert resp.rates == []
+        assert resp.average_rate is not None
 
     @pytest.mark.asyncio
     async def test_get_fx_rates_latest(

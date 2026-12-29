@@ -50,7 +50,7 @@ class GetFxRates(KfinanceTool):
 
         - base_currency and quote_currency must be valid ISO 4217 currency codes.
         - When start_date and end_date are omitted, returns the latest available rate for both the base and quote currencies.
-        - When average is true, the response includes the mean rate over the period.
+        - When average is true, only the average rate over the period is returned (individual daily rates are omitted).
         - The response's start_date and end_date reflect the actual dates of the data
           returned, not the requested range.
 
@@ -108,4 +108,7 @@ async def get_fx_rates(
 
     resp = await httpx_client.get(url="/exchange_rate/", params=params)
     resp.raise_for_status()
-    return ExchangeRateResponse.model_validate(resp.json())
+    result = ExchangeRateResponse.model_validate(resp.json())
+    if average:
+        result.rates = []
+    return result
