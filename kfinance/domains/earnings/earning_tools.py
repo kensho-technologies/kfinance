@@ -7,8 +7,13 @@ from pydantic import BaseModel, Field
 
 from kfinance.async_batch_execution import AsyncTask, batch_execute_async_tasks
 from kfinance.client.id_resolution import unified_fetch_id_triples
+from kfinance.client.models.type_aliases import Source
 from kfinance.client.permission_models import Permission
-from kfinance.domains.earnings.earning_models import EarningsCallResp, EarningsTimeframe
+from kfinance.domains.earnings.earning_models import (
+    EarningsCallResp,
+    EarningsTimeframe,
+    TranscriptResp,
+)
 from kfinance.integrations.tool_calling.tool_calling_models import (
     KfinanceTool,
     ToolArgsWithIdentifiers,
@@ -24,6 +29,7 @@ class GetTranscriptFromKeyDevIdArgs(BaseModel):
 
 class GetTranscriptFromKeyDevIdResp(BaseModel):
     transcript: str
+    sources: list[Source] = Field(default_factory=list)
 
 
 class GetTranscriptFromKeyDevId(KfinanceTool):
@@ -215,14 +221,12 @@ async def get_transcript_from_key_dev_id(
     url = f"/transcript/{key_dev_id}"
     resp = await httpx_client.get(url=url)
     resp.raise_for_status()
-    transcript_data = resp.json()
+    transcript_data = TranscriptResp.model_validate(resp.json())
 
     # Convert transcript components to raw text format (same as sync version)
-    transcript_parts = []
-    for component in transcript_data.get("transcript", []):
-        person_name = component.get("person_name", "")
-        text = component.get("text", "")
-        transcript_parts.append(f"{person_name}: {text}")
-
-    transcript_text = "\n\n".join(transcript_parts)
-    return GetTranscriptFromKeyDevIdResp(transcript=transcript_text)
+    transcript_text = "\n\n".join(
+        f"{component.person_name}: {component.text}" for component in transcript_data.transcript
+    )
+    return GetTranscriptFromKeyDevIdResp(
+        transcript=transcript_text, sources=transcript_data.sources
+    )

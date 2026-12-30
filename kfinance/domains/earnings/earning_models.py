@@ -3,6 +3,8 @@ from datetime import datetime, timezone
 from pydantic import AliasPath, BaseModel, ConfigDict, Field
 from strenum import StrEnum
 
+from kfinance.client.models.type_aliases import Source
+
 
 class EarningsTimeframe(StrEnum):
     all = "all"
@@ -48,3 +50,10 @@ class TranscriptComponent(BaseModel):
     person_name: str
     text: str
     component_type: str
+
+
+class TranscriptResp(BaseModel):
+    """Response from the transcript endpoint."""
+
+    transcript: list[TranscriptComponent] = Field(default_factory=list)
+    sources: list[Source] = Field(default_factory=list)
