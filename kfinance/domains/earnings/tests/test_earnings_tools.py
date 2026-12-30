@@ -266,7 +266,8 @@ class TestTranscript:
                         "text": "Thank you for joining us today.",
                         "component_type": "speech",
                     },
-                ]
+                ],
+                "sources": [{"name": "CapitalIQ", "url": "https://www.capitaliq.spglobal.com/apisv3/spg-webplatform-core/docviewer?mid=267899485"}],
             }
         )
 
@@ -287,6 +288,7 @@ class TestTranscript:
         )
 
         expected_response = GetTranscriptFromKeyDevIdResp(
-            transcript="Operator: Good morning, everyone.\n\nCEO: Thank you for joining us today."
+            transcript="Operator: Good morning, everyone.\n\nCEO: Thank you for joining us today.",
+            sources=[{"name": "CapitalIQ", "url": "https://www.capitaliq.spglobal.com/apisv3/spg-webplatform-core/docviewer?mid=267899485"}],
         )
         assert resp == expected_response

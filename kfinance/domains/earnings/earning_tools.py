@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from kfinance.async_batch_execution import AsyncTask, batch_execute_async_tasks
 from kfinance.client.id_resolution import unified_fetch_id_triples
+from kfinance.client.models.type_aliases import Source
 from kfinance.client.permission_models import Permission
 from kfinance.domains.earnings.earning_models import EarningsCallResp, EarningsTimeframe
 from kfinance.integrations.tool_calling.tool_calling_models import (
@@ -24,6 +25,7 @@ class GetTranscriptFromKeyDevIdArgs(BaseModel):
 
 class GetTranscriptFromKeyDevIdResp(BaseModel):
     transcript: str
+    sources: list[Source] = Field(default_factory=list)
 
 
 class GetTranscriptFromKeyDevId(KfinanceTool):
@@ -225,4 +227,6 @@ async def get_transcript_from_key_dev_id(
         transcript_parts.append(f"{person_name}: {text}")
 
     transcript_text = "\n\n".join(transcript_parts)
-    return GetTranscriptFromKeyDevIdResp(transcript=transcript_text)
+    return GetTranscriptFromKeyDevIdResp(
+        transcript=transcript_text, sources=transcript_data.get("sources", [])
+    )
