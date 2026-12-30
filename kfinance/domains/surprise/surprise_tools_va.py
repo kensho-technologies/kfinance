@@ -6,7 +6,10 @@ import httpx2
 from pydantic import BaseModel, Field
 
 from kfinance.client.id_resolution import unified_fetch_id_triples
-from kfinance.client.models.date_and_period_models import EstimatePeriodType, NumPeriodsBackward
+from kfinance.client.models.date_and_period_models import (
+    EstimatePeriodType,
+    SurprisePeriodsBackward,
+)
 from kfinance.client.models.response_models import PostResponseWithLineItemMetadata
 from kfinance.client.permission_models import Permission
 from kfinance.domains.line_items.line_item_models import AlternativeLineItemMetadata, CalendarType
@@ -56,9 +59,9 @@ class GetVisibleAlphaSurprisesFromIdentifiersArgs(ToolArgsWithIdentifiers):
         default=None,
         description="Fiscal year or calendar year. Use 'calendar' for calendar year references.",
     )
-    num_periods_backward: NumPeriodsBackward | None = Field(
+    num_periods_backward: SurprisePeriodsBackward | None = Field(
         default=None,
-        description="The number of periods to look back from today (0-99).",
+        description="The number of periods to look back from today (1-12).",
     )
 
 
