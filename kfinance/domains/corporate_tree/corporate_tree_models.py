@@ -1,7 +1,7 @@
+from enum import StrEnum
 from typing import Annotated
 
 from pydantic import BaseModel, Field
-from strenum import StrEnum
 
 from kfinance.domains.companies.company_models import CompanyId
 

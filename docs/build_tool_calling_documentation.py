@@ -56,7 +56,15 @@ def add_function_to_tools_file(tool: KfinanceTool) -> None:
     # linking the types correctly to their definitions will take more work.
 
     # The signature built with the inspect module does not include necessary imports.
-    imports = ["import kfinance", "import datetime", "from typing import Optional"]
+    imports = [
+        "import kfinance",
+        "import datetime",
+        "from types import NoneType",
+        "from typing import Annotated, Literal, Optional, Union",
+        # Constrained types such as `Annotated[int, Field(ge=1)]` stringify using these.
+        "from annotated_types import Ge",
+        "from pydantic.fields import FieldInfo",
+    ]
     signature_str = build_signature_str(tool)
 
     # Generate sphinx style annotations for each param.
@@ -65,7 +73,7 @@ def add_function_to_tools_file(tool: KfinanceTool) -> None:
     for field_name, field_metadata in tool.args_schema.model_fields.items():
         # We use the openai definition to extract the field description. This means that, just like
         # pydantic/langchain, we use the docstring of an enum as the description for an enum field.
-        args += f"\n    :param {field_name}: {openai_params[field_name]['description']}"
+        args += f"\n    :param {field_name}: {get_field_description(openai_params[field_name])}"
         args += f"\n    :type {field_name}: {display_as_type(field_metadata.annotation)}"
 
     func_str = "\n" + "\n".join(imports) + "\n"
@@ -78,6 +86,21 @@ def add_function_to_tools_file(tool: KfinanceTool) -> None:
     # Write definition to tool file
     with open(inspect.getfile(tool.__class__), mode="a") as f:
         f.write(func_str)
+
+
+def get_field_description(schema_property: dict) -> str:
+    """Return the description of a field from its OpenAI tool schema property.
+
+    Fields without their own description (for example enum fields, which use the enum docstring)
+    put the description on the type. For optional fields (`X | None`) the type is wrapped in
+    `anyOf: [X, null]`, so the description sits inside the non-null branch.
+    """
+    if "description" in schema_property:
+        return schema_property["description"]
+    for option in schema_property.get("anyOf", []):
+        if "description" in option:
+            return option["description"]
+    return ""
 
 
 def build_signature_str(tool: KfinanceTool) -> str:

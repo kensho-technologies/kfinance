@@ -1,5 +1,9 @@
 # Changelog
 
+## v13.8.0
+- Security updates, and fixes to the readthedocs job.
+- Support dropped for python 3.10. `kensho-kfinance` now supports 3.11, 3.12, and 3.13.
+
 ## v13.7.0
 - Added "sources" to the CapitalIQ estimates, consensus target price, and analyst recommendations responses, which link to the CapitalIQ UI.
 - Added "sources" to the transcript response, which link to the CapitalIQ UI.

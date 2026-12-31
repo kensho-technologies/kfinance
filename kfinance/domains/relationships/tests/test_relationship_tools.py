@@ -1,7 +1,8 @@
+from enum import StrEnum
+
 import httpx2
 from pydantic import BaseModel, ValidationError
 import pytest
-from strenum import StrEnum
 
 from kfinance.conftest import SPGI_ID_TRIPLE
 from kfinance.domains.relationships.relationship_models import (

@@ -2,9 +2,9 @@ from copy import deepcopy
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from enum import StrEnum
 
 from pydantic import BaseModel, Field
-from strenum import StrEnum
 
 from kfinance.client.models.type_aliases import Source
 from kfinance.domains.companies.company_models import CompanyId, CompanyIdAndName
